@@ -1,3 +1,5 @@
+![Devatar — a companion creature for an intermittent mind](docs/assets/banner.png)
+
 # Devatar
 
 **A companion creature for an intermittent mind — it sleeps, it wakes for your letters, it remembers.**
