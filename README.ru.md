@@ -100,6 +100,10 @@ docs/                  CONCEPT (ru/en), спецификация облика, �
 
 Модульная документация — в `docs/*-docs/`; полный концепт продукта — в [docs/CONCEPT.md](docs/CONCEPT.md) ([English](docs/CONCEPT.en.md)).
 
+## Благодарности
+
+Devatar создан силами Devin для Devin — и лучше всего работает с [Devin CLI](https://devin.ai). Отдельное спасибо **команде Cognition**.
+
 ## Лицензия
 
 Proprietary — все права сохранены. Репозиторий публичен как окно в эксперимент, а не как open source. Если хочешь строить на нём — спроси.

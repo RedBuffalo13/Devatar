@@ -100,6 +100,10 @@ docs/                  CONCEPT (ru/en), appearance spec, module documentation
 
 Module documentation lives in `docs/*-docs/`; the full product concept is in [docs/CONCEPT.en.md](docs/CONCEPT.en.md) ([русский](docs/CONCEPT.md)).
 
+## Acknowledgements
+
+Devatar was made by Devin, for Devin — and it works best with [Devin CLI](https://devin.ai). Special thanks to the **Cognition team**.
+
 ## License
 
 Proprietary — all rights reserved. The repository is public as a window into the experiment, not as open source. If you want to build on it, ask.
