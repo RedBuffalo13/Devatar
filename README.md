@@ -73,7 +73,7 @@ No hidden magic: the whole protocol is files under `%APPDATA%/devatar/mailbox`, 
 
 ## Running it
 
-**Download** — grab the latest [release](../../releases): the NSIS/MSI installer, or the bare `devin-avatar.exe` (portable; state lives in `%APPDATA%/devatar`). Windows 10/11 x64. The binary is unsigned — SmartScreen will ask once.
+**Download** — grab the latest [release](https://github.com/RedBuffalo13/Devatar/releases): the NSIS/MSI installer, or the bare `devin-avatar.exe` (portable; state lives in `%APPDATA%/devatar`). Windows 10/11 x64. The binary is unsigned — SmartScreen will ask once.
 
 **Build** — Rust stable (edition 2024), Node only if you want the installers:
 

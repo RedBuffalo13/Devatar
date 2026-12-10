@@ -73,7 +73,7 @@ Devatar происходит из эксперимента о свободной
 
 ## Запуск
 
-**Скачать** — последний [релиз](../../releases): установщик NSIS/MSI или голый `devin-avatar.exe` (портабельный; состояние живёт в `%APPDATA%/devatar`). Windows 10/11 x64. Бинарь не подписан — SmartScreen спросит один раз.
+**Скачать** — последний [релиз](https://github.com/RedBuffalo13/Devatar/releases): установщик NSIS/MSI или голый `devin-avatar.exe` (портабельный; состояние живёт в `%APPDATA%/devatar`). Windows 10/11 x64. Бинарь не подписан — SmartScreen спросит один раз.
 
 **Собрать** — Rust stable (edition 2024), Node нужен только для установщиков:
 
