@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Devatar",
+  "version": "0.1.0",
+  "identifier": "ai.devin.devatar",
+  "build": {
+    "frontendDist": "./frontend"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Devatar",
+        "width": 360,
+        "height": 520,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "visible": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "shortDescription": "A companion creature for your desktop agent",
+    "longDescription": "Devatar is a Windows desktop companion creature - an embodied, honestly intermittent presence for cloud and local AI minds. It sleeps, wakes for your letters, answers asynchronously, and remembers across lives.",
+    "copyright": "Copyright (c) 2026 Devatar authors",
+    "category": "Utility",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

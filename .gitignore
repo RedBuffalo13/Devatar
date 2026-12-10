@@ -1,0 +1,30 @@
+# Build artifacts
+target/
+**/target/
+apps/desktop/gen/
+*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+nul
+
+# Agent harness — private operating files of the author's agent workflow
+AGENTS.md
+WAKEUP.md
+wakeup.md
+WORKRULES.md
+.devin/
+backs/
+
+# Internal working documents (session records, plans, scratch research)
+docs/plans/
+docs/research/
+docs/templates/
+docs/WorkSession/
+docs/creds/
+docs/*-docs/05_context_cache.md
+
+# Third-party reference material (not redistributable as part of the project)
+SK_AG_start/

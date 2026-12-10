@@ -1,0 +1,20 @@
+[package]
+name = "avatar-local"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+avatar-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "3", features = ["json"] }
+tracing.workspace = true
+time = { version = "0.3.55", features = ["formatting", "local-offset"] }
+
+windows-sys = { version = "0.52.0", features = ["Win32_System_JobObjects", "Win32_Foundation", "Win32_System_Threading", "Win32_Security"] }
+base64 = "0.22"
+# Features chosen by evidence: artifact SVGs annotate with <text> (the fruit
+# design carries six), so text+system-fonts stay on; raster-images stays off —
+# no project SVG embeds <image>.
+resvg = { version = "0.50", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }

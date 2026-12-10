@@ -1,0 +1,23 @@
+[workspace]
+members = [
+    "crates/avatar-core",
+    "crates/avatar-devin",
+    "crates/avatar-local",
+    "apps/desktop",
+]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "Proprietary"
+
+[workspace.dependencies]
+avatar-core = { path = "crates/avatar-core" }
+avatar-devin = { path = "crates/avatar-devin" }
+avatar-local = { path = "crates/avatar-local" }
+serde = "1.0.228"
+serde_json = "1.0.145"
+tracing = "0.1.41"
+tracing-subscriber = "0.3.20"
+tauri = "2.13.0"
+tauri-build = "2.8.0"

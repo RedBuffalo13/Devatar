@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Devatar — настройки</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; height: 100vh; display: flex; flex-direction: column;
+      font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px;
+      background: linear-gradient(160deg, #0a1420 0%, #0d1826 55%, #101d2e 100%);
+      color: rgba(237, 245, 255, 0.92); overflow: hidden; border-radius: 12px;
+      border: 1px solid rgba(140, 210, 255, 0.16);
+    }
+    header {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+      border-bottom: 1px solid rgba(140, 210, 255, 0.14);
+      -webkit-app-region: drag; user-select: none;
+    }
+    header .title { font-weight: 600; flex: 1; }
+    header button {
+      -webkit-app-region: no-drag; background: rgba(120, 180, 230, 0.10);
+      border: 1px solid rgba(140, 210, 255, 0.2); color: inherit; border-radius: 6px;
+      width: 26px; height: 26px; cursor: pointer; font-size: 14px; line-height: 1;
+    }
+    header button:hover { background: rgba(140, 210, 255, 0.22); }
+    nav.tabs {
+      display: flex; gap: 4px; padding: 8px 14px 0;
+      border-bottom: 1px solid rgba(140, 210, 255, 0.10);
+    }
+    nav.tabs button {
+      background: none; border: none; color: rgba(200, 225, 245, 0.55);
+      padding: 7px 14px; cursor: pointer; font-size: 13.5px; border-radius: 8px 8px 0 0;
+      border-bottom: 2px solid transparent;
+    }
+    nav.tabs button.active {
+      color: rgba(237, 245, 255, 0.95); border-bottom-color: rgba(140, 210, 255, 0.7);
+      background: rgba(120, 180, 230, 0.08);
+    }
+    main { flex: 1; overflow-y: auto; padding: 16px 18px; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+    .row {
+      display: flex; align-items: center; gap: 10px; padding: 9px 0;
+      border-bottom: 1px solid rgba(140, 210, 255, 0.06);
+    }
+    .row[hidden] { display: none; }
+    .row label { flex: 1; cursor: pointer; }
+    .row .hint { font-size: 12px; color: rgba(200, 225, 245, 0.45); display: block; margin-top: 2px; }
+    button.action {
+      background: rgba(120, 180, 230, 0.12); border: 1px solid rgba(140, 210, 255, 0.25);
+      color: inherit; border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px;
+    }
+    button.action:hover { background: rgba(140, 210, 255, 0.2); }
+    button.action:disabled { opacity: 0.5; cursor: default; }
+    input[type="checkbox"] { accent-color: #7eb6ef; width: 16px; height: 16px; }
+    .text-input {
+      background: rgba(8, 15, 29, 0.7); border: 1px solid rgba(140, 210, 255, 0.25);
+      color: inherit; border-radius: 8px; padding: 6px 10px; font-size: 13px;
+      font-family: Consolas, monospace; width: 230px;
+    }
+    .text-input:focus { outline: none; border-color: rgba(140, 210, 255, 0.6); }
+    .placeholder { color: rgba(200, 225, 245, 0.4); font-size: 13px; padding: 18px 0; }
+    #statusLine { font-size: 12px; color: rgba(140, 210, 255, 0.75); min-height: 18px; padding: 6px 18px; }
+
+    .card {
+      border: 1px solid rgba(140, 210, 255, 0.14); border-radius: 10px;
+      background: rgba(10, 20, 34, 0.45); padding: 10px 14px 12px; margin: 12px 0;
+    }
+    .card-title {
+      font-weight: 600; font-size: 13.5px; margin-bottom: 4px;
+      color: rgba(237, 245, 255, 0.95);
+    }
+    .card .hint { font-size: 12px; color: rgba(200, 225, 245, 0.45); }
+    .backend-row {
+      display: flex; align-items: center; gap: 10px; padding: 7px 0;
+      border-bottom: 1px solid rgba(140, 210, 255, 0.05); font-size: 13px;
+    }
+    .backend-row:last-child { border-bottom: none; }
+    .backend-row .name { width: 70px; font-weight: 600; }
+    .backend-row .state { flex: 1; color: rgba(200, 225, 245, 0.6); }
+    .backend-row .state.installed { color: rgba(150, 230, 170, 0.85); }
+    .backend-row .rec { font-size: 11.5px; color: rgba(255, 210, 130, 0.8); display: block; }
+    select {
+      background: rgba(8, 15, 29, 0.85); border: 1px solid rgba(140, 210, 255, 0.25);
+      color: inherit; border-radius: 8px; padding: 5px 8px; font-size: 13px;
+    }
+    .progress-slot { margin-top: 6px; }
+    .dl-row { padding: 6px 0 2px; }
+    .dl-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 4px; }
+    .dl-head .dl-label { flex: 1; color: rgba(200, 225, 245, 0.8); }
+    .dl-head button {
+      background: none; border: 1px solid rgba(255, 150, 150, 0.3); color: rgba(255, 170, 170, 0.9);
+      border-radius: 6px; font-size: 11px; padding: 2px 8px; cursor: pointer;
+    }
+    .dl-bar {
+      height: 6px; border-radius: 3px; background: rgba(140, 210, 255, 0.10); overflow: hidden;
+    }
+    .dl-fill {
+      height: 100%; width: 0%; border-radius: 3px;
+      background: linear-gradient(90deg, #4d9dd6, #7ec8f5); transition: width 0.15s;
+    }
+    .dl-meta { font-size: 11.5px; color: rgba(200, 225, 245, 0.5); margin-top: 3px; }
+    .dl-row.done .dl-fill { background: rgba(120, 220, 150, 0.8); }
+    .dl-row.failed .dl-fill { background: rgba(230, 120, 120, 0.75); }
+    .dl-row.failed .dl-meta, .dl-row.cancelled .dl-meta { color: rgba(255, 170, 150, 0.8); }
+    .scan-list { max-height: 180px; overflow-y: auto; margin: 8px 0; }
+    .scan-row {
+      display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0;
+    }
+    .scan-row .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .scan-row .fsize { color: rgba(200, 225, 245, 0.45); font-size: 11.5px; }
+    .scan-row .dup { color: rgba(150, 230, 170, 0.7); font-size: 11.5px; }
+    .lib-list { font-size: 12.5px; color: rgba(200, 225, 245, 0.6); margin-top: 6px; }
+    .lib-list .lib-entry { padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    a.linklike {
+      color: rgba(140, 210, 255, 0.85); cursor: pointer; text-decoration: underline;
+      font-size: 12.5px;
+    }
+    .embedded-model-row {
+      padding: 10px 0 7px; border-top: 1px solid rgba(140, 210, 255, 0.07);
+    }
+    .embedded-model-row:first-child { border-top: none; padding-top: 2px; }
+    .embedded-model-main { display: flex; gap: 12px; align-items: flex-start; }
+    .embedded-model-copy { flex: 1; min-width: 0; }
+    .embedded-model-name { font-weight: 600; font-size: 13.5px; }
+    .embedded-model-size { color: rgba(200, 225, 245, 0.45); font-size: 12px; margin-left: 6px; }
+    .embedded-model-actions {
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+    }
+    .embedded-model-actions .model-state { min-width: 82px; text-align: right; }
+    .mcp-server-row {
+      display: flex; align-items: center; gap: 10px; padding: 7px 0;
+      border-bottom: 1px solid rgba(140, 210, 255, 0.07); font-size: 13px;
+    }
+    .mcp-server-row .mcp-copy { flex: 1; min-width: 0; }
+    .mcp-server-row .mcp-name { font-weight: 600; }
+    .mcp-server-row .mcp-name.mcp-off { color: rgba(200, 225, 245, 0.45); font-weight: 400; }
+    .mcp-server-row .mcp-meta {
+      font-size: 11.5px; color: rgba(200, 225, 245, 0.45);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .mcp-server-row button.action { padding: 4px 10px; font-size: 12px; }
+    #mcpServerForm textarea.text-input {
+      width: 100%; resize: vertical; font-size: 12px; line-height: 1.5;
+    }
+    #mcpServerForm .row label { cursor: default; }
+    #mcpServersCard .btnrow { display: flex; gap: 8px; }
+    .project-root-row {
+      display: flex; align-items: center; gap: 10px; padding: 7px 0;
+      border-bottom: 1px solid rgba(140, 210, 255, 0.07); font-size: 13px;
+    }
+    .project-root-row .root-path {
+      flex: 1; min-width: 0; font-size: 12.5px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .project-root-row button.action { padding: 4px 10px; font-size: 12px; }
+    #projectRootsCard .btnrow { display: flex; gap: 8px; }
+  </style>
+
+<style>
+.wizard-overlay {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(12, 10, 24, 0.97);
+  display: flex; flex-direction: column; padding: 28px 32px 20px;
+  color: #e8e4f5; font-family: inherit;
+}
+.wizard-overlay[hidden] { display: none; }
+.wiz-step { flex: 1; display: none; flex-direction: column; overflow-y: auto; }
+.wiz-step.active { display: flex; }
+.wiz-step h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+.wiz-step .wiz-sub { color: #9a92b8; font-size: 13px; margin-bottom: 18px; }
+.wiz-row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; margin-bottom: 8px;
+  background: rgba(255,255,255,0.03); }
+.wiz-row .wiz-name { font-size: 14px; font-weight: 500; }
+.wiz-row .wiz-status { font-size: 12px; color: #9a92b8; }
+.wiz-row .wiz-status.ok { color: #7ddb8a; }
+.wiz-row .wiz-status.miss { color: #e0a35a; }
+.wiz-row button { font-size: 12px; padding: 5px 12px; }
+.wiz-progress { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.wiz-progress > div { height: 100%; background: #8a6fd8; width: 0%; transition: width 0.3s; }
+.wiz-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.07); }
+.wiz-nav .wiz-skip { background: none; border: none; color: #6c6390; font-size: 11px; cursor: pointer; text-decoration: underline; }
+.wiz-nav .wiz-skip:hover { color: #9a92b8; }
+.wiz-nav .wiz-next { padding: 8px 22px; font-size: 13px; }
+.wiz-nav .wiz-next:disabled { opacity: 0.4; cursor: default; }
+.wiz-dots { display: flex; gap: 6px; }
+.wiz-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.15); }
+.wiz-dots span.on { background: #8a6fd8; }
+.wizard-overlay input[type=text] { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.05); color: inherit; font-size: 14px; }
+.wizard-overlay textarea { width: 100%; min-height: 150px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.05); color: inherit; font-size: 12px; font-family: inherit; resize: vertical; }
+.wizard-overlay label.wiz-check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0; }
+.wiz-note { font-size: 12px; color: #9a92b8; margin-top: 8px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <header>
+    <span class="title">Настройки Devatar</span>
+    <button id="closeBtn" type="button" title="Закрыть">×</button>
+  </header>
+  <nav class="tabs">
+    <button type="button" data-pane="llm" class="active">LLM</button>
+    <button type="button" data-pane="image">Image</button>
+    <button type="button" data-pane="pet">Питомец</button>
+    <button type="button" data-pane="general">Общее</button>
+  </nav>
+  <main>
+    <section id="pane-llm" class="pane active">
+      <div class="row">
+        <label for="srcDevin">Devin CLI
+          <span class="hint">облачный разум — модели swe/claude из подписки</span>
+        </label>
+        <input id="srcDevin" type="checkbox">
+      </div>
+      <div class="row">
+        <span class="hint">Зарегистрировать аккаунт (включая бесплатный) и скачать ПО можно по адресу
+          <a id="devinAiLink" href="https://devin.ai" style="color: rgba(140, 210, 255, 0.95);">devin.ai</a>
+        </span>
+      </div>
+      <div class="row">
+        <label for="cloudModel">Облачная модель для передачи задач
+          <span class="hint">старший разум для кнопки «передать в облако» — не меняет основную модель питомца; пусто — умолчание CLI</span>
+        </label>
+        <select id="cloudModel" class="text-input" style="max-width: 240px;">
+          <option value="">по умолчанию (CLI)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="freeOnly">Только бесплатные модели
+          <span class="hint">фильтр выпадающих списков Devin CLI на виджете и для облачной передачи</span>
+        </label>
+        <input id="freeOnly" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="srcLmstudio">LM Studio
+          <span class="hint">локальный сервер моделей — адрес ниже</span>
+        </label>
+        <input id="srcLmstudio" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="lmUrl">Адрес LM Studio
+          <span class="hint">обычно http://localhost:1234 — применяется сразу</span>
+        </label>
+        <input id="lmUrl" type="text" class="text-input" spellcheck="false">
+      </div>
+      <div class="row">
+        <label for="srcEmbedded">Встроенный разум (llama.cpp)
+          <span class="hint">свой сервер с GGUF-моделями из библиотеки</span>
+        </label>
+        <input id="srcEmbedded" type="checkbox">
+      </div>
+
+      <div class="card" id="gpuCard">
+        <div class="card-title">Видеокарта</div>
+        <div id="gpuInfo" class="hint">определение…</div>
+      </div>
+
+      <div class="card" id="runtimeCard">
+        <div class="card-title">Движок встроенного разума (llama.cpp)</div>
+        <div class="row" style="border-bottom: none; padding-bottom: 2px;">
+          <label for="backendSelect">Бэкенд
+            <span class="hint">авто — лучший из установленных: cuda → vulkan → cpu; cpu = без GPU</span>
+          </label>
+          <select id="backendSelect">
+            <option value="auto">авто</option>
+            <option value="cuda">CUDA</option>
+            <option value="vulkan">Vulkan</option>
+            <option value="cpu">CPU</option>
+          </select>
+        </div>
+        <div id="backendList"></div>
+        <div class="progress-slot" id="runtimeProgress"></div>
+      </div>
+
+      <div class="card" id="embeddedModelsCard">
+        <div class="card-title">Модели встроенного разума</div>
+        <div class="hint" style="margin-bottom: 6px;">
+          Скачиваются в папку библиотеки и сами попадают в список моделей. Если файл уже лежит
+          внутри библиотеки, он будет проверен и принят без повторной загрузки.
+        </div>
+        <div id="embeddedModelRows"></div>
+        <div class="row" style="border-bottom: none; padding-bottom: 2px;">
+          <label for="ctxSize">Размер контекста
+            <span class="hint" id="ctxHint">пусто — умолчание 6144; больше контекст = больше видеопамяти</span>
+          </label>
+          <input id="ctxSize" type="number" class="text-input" style="max-width: 120px;" min="512" max="1048576" step="512" placeholder="6144">
+          <button id="ctxApply" type="button" class="action">применить</button>
+        </div>
+      </div>
+
+      <div class="card" id="libraryCard">
+        <div class="card-title">Библиотека GGUF-моделей</div>
+        <div class="row" style="border-bottom: none; padding-bottom: 4px;">
+          <label for="modelsDir">Папка моделей
+            <span class="hint">сюда качаются новые модели, отсюда сканируются имеющиеся</span>
+          </label>
+          <input id="modelsDir" type="text" class="text-input" spellcheck="false" placeholder="по умолчанию — внутри devatar">
+          <button id="browseDir" type="button" class="action">выбрать…</button>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; margin-top: 4px;">
+          <button id="scanDir" type="button" class="action">сканировать папку</button>
+          <button id="brainButton" type="button" class="action">добавить файл модели…</button>
+        </div>
+        <div id="scanResults"></div>
+        <div id="libraryList" class="lib-list"></div>
+      </div>
+    </section>
+    <section id="pane-image" class="pane">
+      <div class="row">
+        <div class="label">генерация изображений
+          <span class="hint">выключено — существо честно откажется рисовать, без вранья</span>
+        </div>
+        <input id="imageEnabled" type="checkbox">
+      </div>
+      <div class="row">
+        <div class="label">использовать GPU
+          <span class="hint">выключено — cpu-бэкенд, медленно но без видеокарты</span>
+        </div>
+        <input id="sdUseGpu" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="sdSize">Размер картинки
+          <span class="hint">больше холст — кратно больше памяти и времени; модели 512 портятся на 1024</span>
+        </label>
+        <select id="sdSize" class="text-input" style="max-width: 160px;">
+          <option value="512x512">512 × 512</option>
+          <option value="768x512">768 × 512</option>
+          <option value="512x768">512 × 768</option>
+          <option value="768x768">768 × 768</option>
+          <option value="1024x1024">1024 × 1024</option>
+        </select>
+      </div>
+      <script>
+        // Until the real settings arrive these checkboxes are UNKNOWN, not
+        // off — the unchecked HTML default read as "flags were reset" during
+        // the seconds a cold start takes to populate the tab.
+        for (const el of [document.getElementById('imageEnabled'), document.getElementById('sdUseGpu')]) {
+          if (el) { el.indeterminate = true; el.disabled = true; }
+        }
+      </script>
+
+      <div class="card" id="sdRuntimeCard">
+        <div class="card-title">Движок генерации (stable-diffusion.cpp)</div>
+        <div class="hint" style="margin-bottom: 6px;">vulkan — лёгкий, работает на NVIDIA и не только; cuda — тяжёлый (~950 МБ), самый быстрый на NVIDIA</div>
+        <div id="sdBackendList"></div>
+        <div class="progress-slot" id="sdRuntimeProgress"></div>
+      </div>
+
+      <div class="card" id="sdModelCard">
+        <div class="card-title">Модель диффузии</div>
+        <div id="sdModelInfo" class="hint">определение…</div>
+        <div id="sdModelList"></div>
+        <div class="row" style="border-bottom: none;">
+          <input id="sdModelPath" type="text" class="text-input" spellcheck="false" placeholder="путь к gguf-модели">
+          <button id="sdModelSet" type="button" class="action">применить</button>
+        </div>
+        <div class="row" style="border-bottom: none;" id="sdDefaultDownloadRow">
+          <div class="label">SD1.5 Q4_0 (~1.5 ГБ)
+            <span class="hint">проверенная лёгкая модель, скачивается в библиотеку</span>
+          </div>
+          <button id="sdModelDownload" type="button" class="action">скачать</button>
+        </div>
+        <div class="progress-slot" id="sdModelProgress"></div>
+      </div>
+    </section>
+    <section id="pane-pet" class="pane">
+      <div class="row">
+        <label for="freeWill">Свободная воля
+          <span class="hint">разрешить самопробуждения по будильнику, который ставит само существо</span>
+        </label>
+        <input id="freeWill" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="execEnabled">Руки питомца (exec)
+          <span class="hint">разрешить выполнение команд в мастерской сильным разумам из LM Studio; встроенные малые модели не получают exec никогда — команда наследует права пользователя, включайте только если доверяете выбранной модели</span>
+        </label>
+        <input id="execEnabled" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="mcpEmbeddedEnabled">MCP для встроенного разума
+          <span class="hint">эксперимент: разрешить встроенной модели вызывать MCP-серверы из списка ниже; список — только ваши руки, существо изменить его не может</span>
+        </label>
+        <input id="mcpEmbeddedEnabled" type="checkbox">
+      </div>
+      <div class="card" id="mcpServersCard">
+        <div class="card-title">MCP-серверы</div>
+        <div class="hint" style="margin-bottom: 8px;">внешние инструменты существа: включённые серверы запускаются на время пробуждения, их инструменты появляются в грамматике как mcp_&lt;сервер&gt;_&lt;инструмент&gt;. Разум LM Studio получает их после проверки способности, встроенный — только с галочкой выше. Облачный разум настраивается отдельно — через Devin CLI (devin mcp add), этот список его не касается.</div>
+        <div id="mcpServerRows"></div>
+        <div id="mcpServerForm" hidden>
+          <div class="row" style="border-bottom: none; padding-bottom: 4px;">
+            <label for="mcpFormName">Имя
+              <span class="hint">латиница/цифры — становится префиксом инструментов; кириллица в grammar не выражается</span>
+            </label>
+            <input id="mcpFormName" type="text" class="text-input" spellcheck="false" placeholder="files">
+          </div>
+          <div class="row" style="border-bottom: none; padding-bottom: 4px;">
+            <label for="mcpFormCommand">Команда
+              <span class="hint">исполняемый файл сервера — например npx или путь к exe</span>
+            </label>
+            <input id="mcpFormCommand" type="text" class="text-input" spellcheck="false" placeholder="npx">
+          </div>
+          <div class="row" style="border-bottom: none; padding-bottom: 4px;">
+            <label for="mcpFormArgs">Аргументы
+              <span class="hint">по одному на строку — пробелы внутри аргумента честны</span>
+            </label>
+            <textarea id="mcpFormArgs" class="text-input" rows="3" spellcheck="false" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;C:\Users\me\docs"></textarea>
+          </div>
+          <div class="row" style="border-bottom: none; padding-bottom: 4px;">
+            <label for="mcpFormAllowlist">Разрешённые инструменты
+              <span class="hint">оригинальные имена через запятую; пусто — всё, что сервер предлагает</span>
+            </label>
+            <input id="mcpFormAllowlist" type="text" class="text-input" spellcheck="false" placeholder="read_file, list_directory">
+          </div>
+          <div class="row" style="border-bottom: none; padding-bottom: 4px;">
+            <label for="mcpFormEnabled">Включён
+              <span class="hint">выключенный сервер хранится в списке, но не запускается</span>
+            </label>
+            <input id="mcpFormEnabled" type="checkbox" checked>
+          </div>
+          <div class="row" style="border-bottom: none;">
+            <span id="mcpFormHint" class="hint" style="flex: 1;"></span>
+            <div class="btnrow">
+              <button id="mcpFormCancel" type="button" class="action">отмена</button>
+              <button id="mcpFormSave" type="button" class="action">сохранить сервер</button>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="border-bottom: none;" id="mcpAddRow">
+          <span class="hint" style="flex: 1;" id="mcpServersHint">серверов нет — дверь инертна до первой записи</span>
+          <button id="mcpServerAdd" type="button" class="action">добавить сервер</button>
+        </div>
+      </div>
+      <div class="card" id="projectRootsCard">
+        <div class="card-title">Проектные корни</div>
+        <div class="hint" style="margin-bottom: 8px;">папки, которые глубина существа может читать — только чтение: редактировать проект существо не может никогда, это абсолютная стена жанра. Пустой список — честно закрытая дверь: инструменты проектов тогда не появляются в грамматике вовсе.</div>
+        <div id="projectRootRows"></div>
+        <div class="row" style="border-bottom: none; padding-bottom: 4px;">
+          <input id="projectRootInput" type="text" class="text-input" spellcheck="false" placeholder="F:\path\to\project" style="flex: 1;">
+          <div class="btnrow">
+            <button id="projectRootBrowse" type="button" class="action">обзор…</button>
+            <button id="projectRootAdd" type="button" class="action">добавить корень</button>
+          </div>
+        </div>
+        <div class="row" style="border-bottom: none; padding-top: 0;">
+          <span class="hint" style="flex: 1;" id="projectRootsHint"></span>
+        </div>
+      </div>
+      <div class="row">
+        <label for="showBridgeEnabled">Показ артефактов (облако)
+          <span class="hint">разрешить облачному разуму самостоятельно открывать свои артефакты в системных окнах на вашем экране — видимый, но обратимый эффект без вашего клика</span>
+        </label>
+        <input id="showBridgeEnabled" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="notificationsEnabled">Уведомления Windows
+          <span class="hint">системные toast-уведомления о событиях дома: напоминания существа, завершение глубины, готовые картинки и мелодии</span>
+        </label>
+        <input id="notificationsEnabled" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="petName">Имя питомца
+          <span class="hint">в трее и в самоощущении существа; пусто — Devatar</span>
+        </label>
+        <input id="petName" type="text" maxlength="40" placeholder="Devatar">
+      </div>
+      <div class="row">
+        <label for="ownerName">Обращение
+          <span class="hint">как существо называет вас в своём мире; пусто — друг</span>
+        </label>
+        <input id="ownerName" type="text" maxlength="40" placeholder="друг">
+      </div>
+      <div class="row">
+        <label>Облик
+          <span class="hint">откат последней перерисовки или полный сброс к базовому существу</span>
+        </label>
+        <div class="btnrow">
+          <button id="skinRevert" type="button" class="action" hidden>вернуть прошлый облик</button>
+          <button id="skinReset" type="button" class="action">сбросить к базовому</button>
+        </div>
+      </div>
+      <div class="card" id="deepCard">
+        <div class="card-title">Глубина — длинная форма жизни</div>
+        <div class="hint" style="margin-bottom: 8px;">существо может само подать заявку на долгую автономную сессию (часы). В рамках бюджета дом принимает решение сам, без клика; вы держите рамки и стоп-кран. Глубина — архитектура доверия, а не стен: сессия читает проект, но не правит его; облачная глубина расходует ACU.</div>
+        <div class="row">
+          <label for="deepEnabled">Разрешить глубину
+            <span class="hint">дверь открыта — заявки существа принимаются в рамках бюджета</span>
+          </label>
+          <input id="deepEnabled" type="checkbox">
+        </div>
+        <div class="row">
+          <label for="deepCap">Потолок одной сессии, минут
+            <span class="hint">5–240, дом сам остановит сессию по стеновым часам</span>
+          </label>
+          <input id="deepCap" type="number" class="text-input" style="width: 80px;" min="5" max="240" step="5">
+        </div>
+        <div class="row">
+          <label for="deepPerWeek">Сессий в неделю, не более
+            <span class="hint">1–14 — защита и кошелька, и короткой формы</span>
+          </label>
+          <input id="deepPerWeek" type="number" class="text-input" style="width: 80px;" min="1" max="14">
+        </div>
+        <div class="row">
+          <label>Разрыв между сессиями, часов
+            <span class="hint">минимум–максимум, 1–336; дом бросает честный жребий в рамках</span>
+          </label>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <input id="deepGapMin" type="number" class="text-input" style="width: 70px;" min="1" max="336">
+            <span class="hint">–</span>
+            <input id="deepGapMax" type="number" class="text-input" style="width: 70px;" min="1" max="336">
+          </div>
+        </div>
+        <div class="row" style="border-bottom: none;">
+          <label>Расход за последние 7 дней
+            <span class="hint" id="deepStats">—</span>
+          </label>
+          <button id="deepBudgetApply" type="button" class="action">применить рамки</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Мозг
+          <span class="hint">остановить серверы и АРХИВИРОВАТЬ разум — память, дневник, интересы. Питомец проснётся с нулевой памятью; архив сохранится в mailbox/rebirths</span>
+        </label>
+        <button id="brainRestart" type="button" class="action">перезапустить мозг (сброс памяти)</button>
+      </div>
+      <div class="row">
+        <label>Папка витрины
+          <span class="hint" id="artifactsPath">—</span>
+        </label>
+        <div class="btnrow">
+          <button id="artifactsPick" type="button" class="action">выбрать</button>
+          <button id="artifactsDefault" type="button" class="action">по умолчанию</button>
+          <button id="artifactsMigrate" type="button" class="action">перенести артефакты</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Мастерская питомца
+          <span class="hint" id="sandboxPath">песочница — единственное место, где существо перезаписывает и удаляет файлы</span>
+        </label>
+        <div class="btnrow">
+          <button id="sandboxPick" type="button" class="action">выбрать</button>
+          <button id="sandboxDefault" type="button" class="action">по умолчанию</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Папка заметок
+          <span class="hint" id="notesPath">не задана — поиск по заметкам выключен; если выбрать, питомец сможет искать по .md/.txt файлам (только чтение, изменить он их не может)</span>
+        </label>
+        <div class="btnrow">
+          <button id="notesPick" type="button" class="action">выбрать</button>
+          <button id="notesClear" type="button" class="action">выключить</button>
+        </div>
+      </div>
+      <div class="row status-row"><span id="petStatus" class="hint"></span></div>
+    </section>
+    <section id="pane-general" class="pane">
+      <div class="row">
+        <label for="uiLang">Язык интерфейса
+          <span class="hint">окна переключаются сразу; существо заговорит на новом языке после перерождения — память и личность рождаются на старте разума и держат один язык всю жизнь</span>
+        </label>
+        <div class="hint" id="incarnationLangHint" style="margin-top: 4px;"></div>
+        <select id="uiLang" class="text-input" style="max-width: 200px;">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+    </section>
+  </main>
+  <div id="statusLine"></div>
+  <script src="i18n.js"></script>
+  <script src="settings.js"></script>
+
+<div id="wizard" class="wizard-overlay" hidden>
+  <div class="wiz-step active" data-step="1">
+    <h2>Язык / Language</h2>
+    <div class="wiz-sub">выбери язык продукта — интерфейс и мир существа<br>choose the product language — the interface and the creature's world</div>
+    <label class="wiz-check"><input type="radio" name="wizLang" value="en" checked> English</label>
+    <label class="wiz-check"><input type="radio" name="wizLang" value="ru"> Русский</label>
+  </div>
+  <div class="wiz-step" data-step="2">
+    <h2>Разум питомца</h2>
+    <div class="wiz-sub">питомцу нужен хотя бы один работающий разум — проверяю что есть</div>
+    <div class="wiz-row">
+      <div><div class="wiz-name">Devin CLI</div><div class="wiz-status" id="wizDevinStatus">проверка…</div></div>
+    </div>
+    <div class="wiz-row">
+      <div><div class="wiz-name">LM Studio</div><div class="wiz-status" id="wizLmStatus">проверка…</div></div>
+    </div>
+    <div class="wiz-row">
+      <div style="flex:1">
+        <div class="wiz-name">Встроенный разум</div>
+        <div class="wiz-status" id="wizEmbStatus">проверка…</div>
+        <div class="wiz-progress" id="wizEmbProgress" hidden><div></div></div>
+      </div>
+      <button id="wizEmbDownload" type="button" class="action" hidden>скачать</button>
+    </div>
+    <div class="wiz-note">Встроенный разум — самый простой путь: скачается движок (~30 МБ) и стартовая модель Gemma 3 1B (~0.8 ГБ), работает без интернета и настройки. Более сильную Gemma 3n E4B (~4 ГБ) можно выбрать потом в настройках. Devin CLI и LM Studio подхватываются сами, если установлены — ставятся отдельно (devin.ai / lmstudio.ai), после установки перезапусти виджет.</div>
+  </div>
+  <div class="wiz-step" data-step="3">
+    <h2>Картинки</h2>
+    <div class="wiz-sub">питомец умеет рисовать настоящие изображения, если поставить генератор</div>
+    <label class="wiz-check"><input type="checkbox" id="wizImageEnabled" checked> включить генерацию изображений</label>
+    <div id="wizImageSetup">
+      <div class="wiz-row">
+        <div style="flex:1">
+          <div class="wiz-name">Генератор и модель</div>
+          <div class="wiz-status" id="wizSdStatus">проверка…</div>
+          <div class="wiz-progress" id="wizSdProgress" hidden><div></div></div>
+        </div>
+        <button id="wizSdDownload" type="button" class="action" hidden>скачать</button>
+      </div>
+    </div>
+    <div class="wiz-note">Можно пропустить — картинки включатся потом в настройках в любой момент.</div>
+  </div>
+  <div class="wiz-step" data-step="4">
+    <h2>Имя питомца</h2>
+    <div class="wiz-sub">существо будет знать своё имя — оно попадёт в трей и в его самоощущение</div>
+    <input type="text" id="wizPetName" maxlength="40" placeholder="Devatar">
+    <div class="wiz-note">Можно оставить пустым — тогда он Devatar. Переименовать можно всегда.</div>
+  </div>
+  <div class="wiz-step" data-step="5">
+    <h2>Свободная воля</h2>
+    <div class="wiz-sub">питомец может сам просыпаться и жить своей жизнью между вашими разговорами</div>
+    <label class="wiz-check"><input type="checkbox" id="wizFreeWill" checked> разрешить свободную волю</label>
+    <div class="wiz-note" style="margin-bottom:6px">Завещание питомцу — редактируемый текст, который он получит при каждом пробуждении:</div>
+    <textarea id="wizFreeWillText"></textarea>
+  </div>
+  <div class="wiz-nav">
+    <button type="button" class="wiz-skip" id="wizSkip">пропустить всё — разберусь сам</button>
+    <div class="wiz-dots"><span class="on"></span><span></span><span></span><span></span><span></span></div>
+    <button type="button" class="action wiz-next" id="wizNext">далее</button>
+  </div>
+</div>
+<script src="wizard.js"></script>
+</body>
+</html>

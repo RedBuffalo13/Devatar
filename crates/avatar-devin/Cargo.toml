@@ -1,0 +1,12 @@
+[package]
+name = "avatar-devin"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+avatar-core = { version = "0.1.0", path = "../avatar-core" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
+time = { version = "0.3.55", features = ["formatting", "local-offset"] }
+tracing = "0.1.41"
+windows-sys = { version = "0.52.0", features = ["Win32_System_Threading", "Win32_Foundation"] }

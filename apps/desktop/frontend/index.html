@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Devatar</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="mood-sleeping">
+  <main id="widget" data-tauri-drag-region>
+    <section class="bubble-wrap" data-tauri-drag-region="false" aria-live="polite">
+      <div class="status-row">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">сплю</span>
+        <span id="wakeBadge" class="wake-badge">воля</span>
+        <button id="copyBubble" type="button" class="copy-bubble" title="Скопировать ответ в буфер обмена" aria-label="Скопировать ответ">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+      </div>
+      <div id="bubbleText" class="bubble-text">Я здесь. Напиши — я проснусь и отвечу.</div>
+      <svg class="orb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      <div id="artifactRow" class="artifact-row" hidden>
+        <button id="artifactButton" type="button" class="artifact-button" title="Открыть окно с полным результатом">результат</button>
+      </div>
+      <div id="handoffRow" class="handoff-row" hidden>
+        <button id="handoffGo" type="button" class="handoff-go" title="Передать задачу облачному разуму — один раз, выбранная модель не меняется">передать в облако</button>
+        <button id="handoffDismiss" type="button" class="handoff-dismiss" title="Скрыть предложение" aria-label="Скрыть предложение">×</button>
+      </div>
+      <div id="deepRow" class="deep-row" hidden>
+        <span id="deepText" class="deep-text"></span>
+        <button id="deepWatch" type="button" class="deep-watch" hidden title="Смотреть живой progress.md глубины">смотреть</button>
+        <button id="deepStop" type="button" class="deep-stop" hidden title="Стоп-кран: остановить глубину немедленно">вернуть</button>
+        <button id="deepCancel" type="button" class="deep-cancel" hidden title="Отменить заявку на глубину">×</button>
+      </div>
+    </section>
+
+    <section class="creature-stage" data-tauri-drag-region="deep" aria-label="Devatar creature">
+      <div class="aura"></div>
+      <div id="creature" class="creature devatar-creature">
+        <div id="ring" class="ring"></div>
+        <div class="void"></div>
+        <div class="eye eye-left"><span></span></div>
+        <div class="eye eye-right"><span></span></div>
+      </div>
+      <div id="plant" class="plant" aria-hidden="true"></div>
+    </section>
+
+    <div id="attachChip" class="attach-chip" hidden>
+      <span class="chip-icon">📎</span>
+      <span id="attachName" class="chip-name"></span>
+      <button id="attachRemove" type="button" aria-label="Убрать вложение">×</button>
+    </div>
+
+    <form id="messageForm" class="input-row" data-tauri-drag-region="false">
+      <button type="button" id="attachButton" class="attach-button" aria-label="Прикрепить файл" title="Прикрепить файл">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+      </button>
+      <button type="button" id="pasteButton" class="attach-button" aria-label="Вставить из буфера обмена" title="Вставить текст из буфера обмена">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+      </button>
+      <input id="messageInput" maxlength="4000" placeholder="сказать…" autocomplete="off">
+      <button type="submit" aria-label="Отправить">›</button>
+      <input type="file" id="fileInput" hidden>
+    </form>
+
+    <section class="micro-panel" data-tauri-drag-region="false">
+      <select id="modelSelect" title="Модель Аватара">
+        <option value="">default</option>
+      </select>
+      <button id="settingsButton" type="button" class="settings-button" title="Настройки" aria-label="Настройки">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button id="hideButton" type="button" title="Скрыть в tray">скрыть</button>
+    </section>
+
+    <div id="errorBar" class="error-bar" hidden></div>
+  </main>
+  <script src="i18n.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
