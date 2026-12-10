@@ -102,7 +102,7 @@ Module documentation lives in `docs/*-docs/`; the full product concept is in [do
 
 ## Acknowledgements
 
-Devatar was made by Devin, for Devin — and it works best with [Devin CLI](https://devin.ai). Special thanks to the **Cognition team**.
+Devatar was made with Devin, for Devin — and it works best with [Devin CLI](https://devin.ai). Special thanks to the **Cognition team**.
 
 ## License
 
