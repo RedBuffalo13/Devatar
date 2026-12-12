@@ -77,6 +77,17 @@
 | `reminders.rs` | `reminders.rs` | reminders.json store: add/list/remove/take_due, ≤20 active, atomic writes; due items surface independent of free_will |
 | `consume_mail` / `mail_io_lock` | `mailbox.rs` | atomic mail consumption — mail arriving mid-wake is no longer eaten |
 
+## ses50 additions
+
+| Symbol | File | Notes |
+|---|---|---|
+| `is_checkpoint_file` | `deep.rs` | `checkpoint-<slug>.md` basename pattern of the deep-thread discipline; archived (`checkpoint-archive-`) and lookalike names excluded — a closed thread buys no exemptions |
+| `InterruptedDebris` / `CheckpointDebris` | `deep.rs` | house-truth snapshot of an interrupted deep session: summary/duration/outcome, live checkpoints with mtime+minutes-into-session+excerpt, stale-open count, progress tail fallback when the discipline died early |
+| `scan_interrupted_debris` | `deep.rs` | assembles debris from history plus workdir; `Some` only when the last session is timeout/failed — completed/killed leave silence upstream |
+| `has_live_checkpoints` | `deep.rs` | true when any checkpoint mtime falls inside the interrupted session window — the short cooldown rewards the discipline, never the interrupt itself |
+| `continuation_cooldown_unix` | `deep.rs` | fixed short gap (`now + hours*3600`) replacing the random long roll for continuable threads |
+| `AppConfig.deep_continuation_gap_hours` / `DEEP_CONTINUATION_GAP_HOURS_RANGE` / `default_deep_continuation_gap_hours` | `config.rs` | owner knob 1..=24 hours, default 3 |
+
 ## ses32 additions
 
 | Symbol | File | Notes |

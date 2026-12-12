@@ -346,6 +346,180 @@ pub fn roll_cooldown_unix(ended_unix: u64, min_hours: u32, max_hours: u32) -> u6
     ended_unix + hours * 3600
 }
 
+/// Чекпоинт нити — файл состояния-продолжения в workdir глубины. Паттерн
+/// един для всех потребителей: скан обломков, освобождение от потолка
+/// записей, тесты. `checkpoint.md` — безымянная нить (ранняя дисциплина),
+/// `checkpoint-<slug>.md` — именованная; архивные `checkpoint-archive-*`
+/// сознательно НЕ чекпоинты: закрытая нить не участвует в карте открытых
+/// и не освобождается от потолка — иначе архив стал бы лазейкой.
+pub fn is_checkpoint_file(name: &str) -> bool {
+    let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    if name == "checkpoint.md" {
+        return true;
+    }
+    if let Some(slug) = name
+        .strip_prefix("checkpoint-")
+        .and_then(|stem| stem.strip_suffix(".md"))
+    {
+        return !slug.is_empty() && !slug.starts_with("archive-");
+    }
+    false
+}
+
+/// Люфт окна сессии: запись последних секунд может лечь после ended_unix
+/// (стена убила процесс на полуслове flush), а проводимость локального
+/// разума — кооперативная: финальная запись идёт уже после флага отмены.
+const WINDOW_SLACK_SECS: u64 = 120;
+
+/// Обломок одной нити: файл, который оборванная сессия писала внутри своего
+/// окна жизни. minutes_into_session — минута записи от старта сессии, ключ
+/// честной свежести: файл, записанный на 31-й минуте из 37 прожитых, почти
+/// дожил до конца; на 3-й — давно мёртв.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckpointDebris {
+    pub file_name: String,
+    pub modified_unix: u64,
+    pub minutes_into_session: u64,
+    pub excerpt: String,
+}
+
+/// Правда дома о прерванной глубине: что оборвалось, какие нити оставило
+/// и насколько им можно верить. Собирается сканом workdir в момент запуска
+/// следующей глубины — никакой персистентности сверх history: обломки
+/// эфемерны, ритуал архива существа может убрать их в любую минуту.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InterruptedDebris {
+    pub summary: String,
+    pub duration_minutes: u64,
+    pub outcome: DeepOutcome,
+    pub checkpoints: Vec<CheckpointDebris>,
+    /// Чекпоинты workdir старше самой оборванной сессии — обломки более
+    /// ранних нитей. В excerpt не попадают, но их число честно называется:
+    /// карта открытых нитей шире одной оборванной.
+    pub stale_checkpoint_count: usize,
+    /// Хвост progress.md — единственная нитьблизкая правда, когда сессия
+    /// не писала чекпоинтов вовсе. None, когда чекпоинты есть.
+    pub progress_tail: Option<String>,
+}
+
+const EXCERPT_CAP_CHARS: usize = 900;
+const PROGRESS_TAIL_CAP_CHARS: usize = 600;
+const MAX_CHECKPOINT_FILES: usize = 3;
+
+fn tail_excerpt(raw: &str, cap_chars: usize) -> String {
+    if raw.chars().count() <= cap_chars {
+        return raw.trim().to_string();
+    }
+    let skip = raw.chars().count() - cap_chars;
+    let tail: String = raw.chars().skip(skip).collect();
+    // Срез по границе строки: полуслово в начале хвоста — мусор для читателя.
+    match tail.find('\n') {
+        Some(pos) => tail[pos + 1..].trim().to_string(),
+        None => tail.trim().to_string(),
+    }
+}
+
+fn file_mtime_unix(path: &Path) -> Option<u64> {
+    fs::metadata(path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|age| age.as_secs())
+}
+
+/// Скан обломков прерванной глубины. None, когда инъецировать нечего:
+/// последняя РЕАЛЬНАЯ сессия (прожившая хоть секунду — нулевые failed
+/// запуска прозрачны, они ничего не могли оставить) завершилась не обрывом.
+/// Все IO-ошибки молча деградируют: инъекция не имеет права ломать запуск.
+pub fn scan_interrupted_debris(base_dir: &Path) -> Option<InterruptedDebris> {
+    let history = load_history(base_dir);
+    let session = history
+        .sessions
+        .iter()
+        .rev()
+        .find(|session| session.duration_secs > 0)?;
+    if !matches!(session.outcome, DeepOutcome::Timeout | DeepOutcome::Failed) {
+        return None;
+    }
+    let workdir = work_dir(base_dir);
+    let window_start = session.started_unix;
+    let window_end = session.ended_unix.saturating_add(WINDOW_SLACK_SECS);
+    let mut live: Vec<(String, u64)> = Vec::new();
+    let mut stale_count = 0usize;
+    if let Ok(entries) = fs::read_dir(&workdir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !is_checkpoint_file(&name) {
+                continue;
+            }
+            let Some(mtime) = file_mtime_unix(&entry.path()) else {
+                continue;
+            };
+            if (window_start..=window_end).contains(&mtime) {
+                live.push((name, mtime));
+            } else if mtime < window_start {
+                stale_count += 1;
+            }
+        }
+    }
+    live.sort_by_key(|entry| std::cmp::Reverse(entry.1));
+    live.truncate(MAX_CHECKPOINT_FILES);
+    let checkpoints = live
+        .into_iter()
+        .map(|(name, mtime)| {
+            let excerpt = fs::read_to_string(workdir.join(&name))
+                .map(|raw| tail_excerpt(&raw, EXCERPT_CAP_CHARS))
+                .unwrap_or_default();
+            CheckpointDebris {
+                file_name: name,
+                modified_unix: mtime,
+                minutes_into_session: mtime.saturating_sub(session.started_unix) / 60,
+                excerpt,
+            }
+        })
+        .collect::<Vec<_>>();
+    let progress_tail = if checkpoints.is_empty() {
+        fs::read_to_string(workdir.join("progress.md"))
+            .ok()
+            .filter(|raw| !raw.trim().is_empty())
+            .map(|raw| tail_excerpt(&raw, PROGRESS_TAIL_CAP_CHARS))
+    } else {
+        None
+    };
+    Some(InterruptedDebris {
+        summary: session.summary.clone(),
+        duration_minutes: session.duration_secs / 60,
+        outcome: session.outcome,
+        checkpoints,
+        stale_checkpoint_count: stale_count,
+        progress_tail,
+    })
+}
+
+/// Есть ли живые чекпоинты окна сессии — облегчённый скан для finalize:
+/// ответ на него решает, короткий ли разрыв у продолжения. Льгота привязана
+/// к дисциплине, а не к обрыву: стена без чекпоинтов даёт обычный ролл.
+pub fn has_live_checkpoints(base_dir: &Path, started_unix: u64, ended_unix: u64) -> bool {
+    let window_end = ended_unix.saturating_add(WINDOW_SLACK_SECS);
+    let Ok(entries) = fs::read_dir(work_dir(base_dir)) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !is_checkpoint_file(&name) {
+            return false;
+        }
+        file_mtime_unix(&entry.path())
+            .is_some_and(|mtime| (started_unix..=window_end).contains(&mtime))
+    })
+}
+
+/// Короткий разрыв продолжения — арифметика одна, но слово честное:
+/// это не ролл разрыва, а расписание нити, которую можно подхватить.
+pub fn continuation_cooldown_unix(ended_unix: u64, continuation_hours: u32) -> u64 {
+    ended_unix + continuation_hours as u64 * 3600
+}
+
 impl DeepHistory {
     pub fn record_session(&mut self, record: DeepSessionRecord) {
         self.sessions.push(record);
@@ -672,5 +846,276 @@ mod tests {
         };
         // 30-minute cap → 7-minute grace → wall at started + 37 minutes.
         assert_eq!(hard_wall_unix(&active), 1000 + 37 * 60);
+    }
+
+    fn checkpoint_test_house(
+        tag: &str,
+        outcome: DeepOutcome,
+        started_unix: u64,
+        ended_unix: u64,
+    ) -> PathBuf {
+        let root = temp_root(tag);
+        let workdir = work_dir(&root);
+        fs::create_dir_all(&workdir).expect("workdir");
+        let mut history = DeepHistory::default();
+        history.record_session(DeepSessionRecord {
+            started_unix,
+            ended_unix,
+            duration_secs: ended_unix - started_unix,
+            outcome,
+            summary: "нить эксперимента".to_string(),
+            model: "test-mind".to_string(),
+        });
+        save_history(&root, &history).expect("history");
+        root
+    }
+
+    fn write_checkpoint_at(root: &Path, name: &str, content: &str, mtime_unix: u64) {
+        let path = work_dir(root).join(name);
+        fs::write(&path, content).expect("checkpoint write");
+        let stamp = filetime::FileTime::from_unix_time(mtime_unix as i64, 0);
+        filetime::set_file_mtime(&path, stamp).expect("mtime");
+    }
+
+    #[test]
+    fn checkpoint_file_pattern_accepts_threads_and_rejects_archives() {
+        assert!(is_checkpoint_file("checkpoint.md"), "bare threadless file");
+        assert!(is_checkpoint_file("checkpoint-senex.md"));
+        assert!(is_checkpoint_file("checkpoint-murve-self-inclusion.md"));
+        assert!(
+            is_checkpoint_file("C:/deep/work/checkpoint-torn.md"),
+            "path prefixes do not confuse the pattern"
+        );
+        assert!(
+            !is_checkpoint_file("checkpoint-archive-senex.md"),
+            "archive is closed"
+        );
+        assert!(
+            !is_checkpoint_file("checkpoint-.md"),
+            "empty slug is not a thread"
+        );
+        assert!(!is_checkpoint_file("progress.md"));
+        assert!(!is_checkpoint_file("deep_final.md"));
+        assert!(!is_checkpoint_file("checkpoint-senex.txt"), "not markdown");
+    }
+
+    #[test]
+    fn scan_finds_live_checkpoints_of_timed_out_session() {
+        let root = checkpoint_test_house("scan-live", DeepOutcome::Timeout, 10_000, 12_220);
+        write_checkpoint_at(
+            &root,
+            "checkpoint-senex.md",
+            "# Done\nшаг 1\n# Next\nзапустить серию",
+            12_000,
+        );
+        let debris = scan_interrupted_debris(&root).expect("debris");
+        assert_eq!(debris.summary, "нить эксперимента");
+        assert_eq!(debris.duration_minutes, 37);
+        assert_eq!(debris.outcome, DeepOutcome::Timeout);
+        assert_eq!(debris.checkpoints.len(), 1);
+        let checkpoint = &debris.checkpoints[0];
+        assert_eq!(checkpoint.file_name, "checkpoint-senex.md");
+        assert_eq!(checkpoint.minutes_into_session, 33, "(12000-10000)/60");
+        assert!(checkpoint.excerpt.contains("запустить серию"));
+        assert!(
+            debris.progress_tail.is_none(),
+            "checkpoints present — no progress fallback"
+        );
+        assert_eq!(debris.stale_checkpoint_count, 0);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scan_is_silent_after_completed_and_killed() {
+        for outcome in [DeepOutcome::Completed, DeepOutcome::Killed] {
+            let root = checkpoint_test_house("scan-silent", outcome, 10_000, 12_000);
+            write_checkpoint_at(&root, "checkpoint-senex.md", "# Done\nесть", 11_000);
+            assert!(
+                scan_interrupted_debris(&root).is_none(),
+                "{outcome:?} never injects — completed means closed, killed means the owner said no"
+            );
+            let _ = fs::remove_dir_all(&root);
+        }
+    }
+
+    #[test]
+    fn scan_falls_back_to_progress_tail_without_checkpoints() {
+        let root = checkpoint_test_house("scan-progress", DeepOutcome::Timeout, 10_000, 12_000);
+        fs::write(
+            work_dir(&root).join("progress.md"),
+            "10:15 начал серию\n10:58 расширяю до 24 seeds",
+        )
+        .expect("progress");
+        let debris = scan_interrupted_debris(&root).expect("debris");
+        assert!(debris.checkpoints.is_empty());
+        let tail = debris.progress_tail.expect("progress tail");
+        assert!(tail.contains("расширяю до 24 seeds"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scan_counts_stale_threads_without_excerpting_them() {
+        let root = checkpoint_test_house("scan-stale", DeepOutcome::Timeout, 10_000, 12_000);
+        write_checkpoint_at(&root, "checkpoint-murve.md", "# Done\nстарая нить", 5_000);
+        write_checkpoint_at(&root, "checkpoint-senex.md", "# Done\nтекущая нить", 11_900);
+        let debris = scan_interrupted_debris(&root).expect("debris");
+        assert_eq!(
+            debris.checkpoints.len(),
+            1,
+            "only in-window files are excerpted"
+        );
+        assert_eq!(debris.checkpoints[0].file_name, "checkpoint-senex.md");
+        assert_eq!(
+            debris.stale_checkpoint_count, 1,
+            "the murve file is honestly counted"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scan_ignores_archives_and_keeps_three_freshest() {
+        let root = checkpoint_test_house("scan-archive", DeepOutcome::Timeout, 10_000, 12_000);
+        write_checkpoint_at(
+            &root,
+            "checkpoint-archive-old.md",
+            "# Done\nзакрыто",
+            11_000,
+        );
+        for (index, mtime) in [(1u32, 10_100u64), (2, 10_200), (3, 10_300), (4, 10_400)] {
+            write_checkpoint_at(
+                &root,
+                &format!("checkpoint-thread{index}.md"),
+                &format!("# Done\nнить {index}"),
+                mtime,
+            );
+        }
+        let debris = scan_interrupted_debris(&root).expect("debris");
+        assert_eq!(debris.checkpoints.len(), 3, "cap of freshest files");
+        assert!(
+            debris
+                .checkpoints
+                .iter()
+                .all(|cp| cp.file_name != "checkpoint-archive-old.md"),
+            "archives never inject"
+        );
+        assert!(
+            debris
+                .checkpoints
+                .iter()
+                .all(|cp| cp.file_name != "checkpoint-thread1.md"),
+            "the oldest of four drops out"
+        );
+        assert_eq!(
+            debris.stale_checkpoint_count, 0,
+            "archive is not a stale open thread either"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scan_skips_zero_duration_launch_failures() {
+        let root = temp_root("scan-zero");
+        fs::create_dir_all(work_dir(&root)).expect("workdir");
+        let mut history = DeepHistory::default();
+        history.record_session(DeepSessionRecord {
+            started_unix: 10_000,
+            ended_unix: 12_000,
+            duration_secs: 2000,
+            outcome: DeepOutcome::Timeout,
+            summary: "настоящая нить".to_string(),
+            model: "test".to_string(),
+        });
+        history.record_session(DeepSessionRecord {
+            started_unix: 13_000,
+            ended_unix: 13_000,
+            duration_secs: 0,
+            outcome: DeepOutcome::Failed,
+            summary: "не смогла начаться".to_string(),
+            model: "test".to_string(),
+        });
+        save_history(&root, &history).expect("history");
+        write_checkpoint_at(&root, "checkpoint-senex.md", "# Done\nнить", 11_000);
+        let debris = scan_interrupted_debris(&root).expect("debris of the real session");
+        assert_eq!(debris.summary, "настоящая нить");
+        assert_eq!(debris.checkpoints.len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scan_window_slack_covers_last_second_writes() {
+        let root = checkpoint_test_house("scan-slack", DeepOutcome::Timeout, 10_000, 12_000);
+        write_checkpoint_at(
+            &root,
+            "checkpoint-senex.md",
+            "# Done\nпоследний flush",
+            12_090,
+        );
+        let debris = scan_interrupted_debris(&root).expect("debris");
+        assert_eq!(debris.checkpoints.len(), 1, "slack rescues the final flush");
+        write_checkpoint_at(
+            &root,
+            "checkpoint-late.md",
+            "# Done\nслишком поздно",
+            12_210,
+        );
+        let debris = scan_interrupted_debris(&root).expect("debris");
+        assert_eq!(
+            debris.checkpoints.len(),
+            1,
+            "beyond slack is not this session's work"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn excerpt_is_capped_and_cut_at_line_boundary() {
+        let root = checkpoint_test_house("scan-cap", DeepOutcome::Timeout, 10_000, 12_000);
+        let long = (0..40)
+            .map(|line| format!("строка номер {line} с содержимым и смыслом\n"))
+            .collect::<String>();
+        write_checkpoint_at(&root, "checkpoint-big.md", &long, 11_000);
+        let debris = scan_interrupted_debris(&root).expect("debris");
+        let excerpt = &debris.checkpoints[0].excerpt;
+        assert!(
+            excerpt.chars().count() <= 900,
+            "cap holds: {}",
+            excerpt.chars().count()
+        );
+        assert!(
+            excerpt.starts_with("строка номер"),
+            "starts at a line boundary"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn live_checkpoints_answer_decides_the_short_cooldown() {
+        let root = temp_root("live-scan");
+        fs::create_dir_all(work_dir(&root)).expect("workdir");
+        assert!(
+            !has_live_checkpoints(&root, 10_000, 12_000),
+            "empty workdir — no continuation privilege"
+        );
+        write_checkpoint_at(&root, "checkpoint-senex.md", "# Done\nнить", 11_000);
+        assert!(
+            has_live_checkpoints(&root, 10_000, 12_000),
+            "in-window file is alive"
+        );
+        assert!(
+            !has_live_checkpoints(&root, 11_500, 12_000),
+            "the same file predates a later session — not hers"
+        );
+        write_checkpoint_at(&root, "checkpoint-archive-x.md", "закрыто", 11_500);
+        assert!(
+            !has_live_checkpoints(&root, 11_500, 12_000),
+            "an archive inside the window still does not count — closed threads buy nothing"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn continuation_cooldown_is_plain_hours_after_end() {
+        assert_eq!(continuation_cooldown_unix(12_000, 3), 12_000 + 3 * 3600);
+        assert_eq!(continuation_cooldown_unix(12_000, 1), 12_000 + 3600);
     }
 }

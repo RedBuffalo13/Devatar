@@ -7,12 +7,12 @@
 | File | Owns | Depends on | Depended on by |
 |---|---|---|---|
 | `cli.rs` | Devin CLI discovery, version check, auth detection | std process/env/fs | desktop runtime |
-| `deep_prompt_template.md` | Russian deep-form genre walls for the cloud mind: project read-only, no auto-apply, depth never spawns depth, `progress.md` + `deep_final.md` contract | none | included into `wake.rs` deep launch |
-| `deep_prompt_template_en.md` | English deep-form twin with identical substitution markers and file-contract shapes | none | selected by language in `wake.rs` deep launch |
+| `deep_prompt_template.md` | Russian deep-form genre walls for the cloud mind: project read-only, no auto-apply, depth never spawns depth, `progress.md` + `deep_final.md` contract, per-thread `checkpoint-<slug>.md` discipline with startup reading and archive ritual, `{DEEP_CONTINUATION}` slot | none | included into `wake.rs` deep launch |
+| `deep_prompt_template_en.md` | English deep-form twin with identical substitution markers, file-contract shapes and the same per-thread checkpoint discipline plus continuation slot | none | selected by language in `wake.rs` deep launch |
 | `lib.rs` | public API re-exports | all module files | downstream crates |
 | `models.rs` | parse `devin models list --format json`; list runtime models | serde_json, `avatar-core` validation | desktop model picker |
 | `wake.rs` | wake prompt rendering (incl. consume-once `draw_trigger` injection), print-mode correspondence launch, deep-form smart-permission launch with ATIF export, pid lock checks | `avatar-core` mailbox/time/atomic/deep/draw_bridge, std process | desktop scheduler |
-| `wake_prompt_template.md` | Russian agent-visible wake protocol prompt incl. mailbox file contracts (garden, reminders, deep requests, draw orders) | none | included into `wake.rs` |
+| `wake_prompt_template.md` | Russian agent-visible wake protocol prompt incl. mailbox file contracts (garden, reminders, deep requests, draw orders, sims manifest ordering in the short form) | none | included into `wake.rs` |
 | `wake_prompt_template_en.md` | English wake protocol twin with identical substitution markers, protocol filenames and file-contract shapes | none | selected by language in `wake.rs` |
 
 ## Metrics

@@ -3396,12 +3396,32 @@ fn finalize_deep(
         summary: active.summary.clone(),
         model: active.model.clone(),
     });
-    let (gap_min, gap_max) = state
+    let (gap_min, gap_max, continuation_hours) = state
         .config
         .lock()
-        .map(|config| (config.deep_gap_min_hours, config.deep_gap_max_hours))
-        .unwrap_or((24, 72));
-    history.next_eligible_unix = avatar_core::deep::roll_cooldown_unix(now, gap_min, gap_max);
+        .map(|config| {
+            (
+                config.deep_gap_min_hours,
+                config.deep_gap_max_hours,
+                config.deep_continuation_gap_hours,
+            )
+        })
+        .unwrap_or((24, 72, 3));
+    // The short cooldown is a reward for the DISCIPLINE, never for the
+    // interrupt: only a session that actually wrote checkpoints inside its
+    // lifetime leaves a continuable thread — a wall-hit without them rolls
+    // the ordinary long gap. Killed is excluded upstream: the owner's hand
+    // is a deliberate no, and continuation after it is not ours to offer.
+    let short =
+        matches!(
+            outcome,
+            avatar_core::deep::DeepOutcome::Timeout | avatar_core::deep::DeepOutcome::Failed
+        ) && avatar_core::deep::has_live_checkpoints(&state.base_dir, active.started_unix, now);
+    history.next_eligible_unix = if short {
+        avatar_core::deep::continuation_cooldown_unix(now, continuation_hours)
+    } else {
+        avatar_core::deep::roll_cooldown_unix(now, gap_min, gap_max)
+    };
     if let Err(err) = avatar_core::deep::save_history(&state.base_dir, &history) {
         tracing::warn!(error = %err, "could not save deep history");
     }
@@ -3415,7 +3435,14 @@ fn finalize_deep(
     };
     append_journal(
         state,
-        &format!("глубина {word} за {minutes} мин: {}", active.summary),
+        &if short {
+            format!(
+                "глубина {word} за {minutes} мин: {} — чекпоинты живы, продолжение возможно через {continuation_hours} ч",
+                active.summary
+            )
+        } else {
+            format!("глубина {word} за {minutes} мин: {}", active.summary)
+        },
     );
     tracing::info!(
         outcome = outcome.as_str(),
@@ -3514,6 +3541,11 @@ fn run_lmstudio_deep_pipeline(
         exec_timeout_secs: avatar_local::exec::DEEP_EXEC_TIMEOUT_SECS,
 
         allow_deep: false,
+        allow_show: state
+            .config
+            .lock()
+            .map(|config| config.show_bridge_enabled)
+            .unwrap_or(false),
         // Vision in depth rides on the same proof as the short form: the
         // cached semantic probe decides, the house never assumes eyes.
         has_vision: client
@@ -3569,6 +3601,11 @@ fn run_embedded_deep_pipeline(
         exec_timeout_secs: avatar_local::exec::DEEP_EXEC_TIMEOUT_SECS,
 
         allow_deep: false,
+        allow_show: state
+            .config
+            .lock()
+            .map(|config| config.show_bridge_enabled)
+            .unwrap_or(false),
         // Same proof as the embedded short form: eyes exist only when the
         // mmproj projector sits next to the model — never assumed.
         has_vision: avatar_local::server::EmbeddedServer::find_mmproj(model_path).is_some(),
@@ -3594,6 +3631,7 @@ fn launch_local_deep_session(
     request: &avatar_core::deep::DeepRequest,
     cap_minutes: u32,
     now: u64,
+    debris: Option<avatar_core::deep::InterruptedDebris>,
 ) -> bool {
     if matches!(&mind, LocalDeepMind::Embedded { path, .. } if !path.exists()) {
         reject_deep(
@@ -3647,6 +3685,7 @@ fn launch_local_deep_session(
             plan: &request.plan,
             cap_minutes,
             cancel_flag: Some(&thread_state.deep_cancel),
+            continuation: debris.as_ref(),
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &mind {
             LocalDeepMind::LmStudio(model) => {
@@ -3804,6 +3843,12 @@ fn deep_tick(state: &Arc<RuntimeState>, now: u64) -> bool {
         return false;
     }
 
+    // The house's truth about an interrupted previous depth, assembled once
+    // for whichever mind will run: the scan is outcome-honest on its own
+    // (silent after completed/killed), so both genres receive the same data
+    // and each renders it in its own prompting architecture.
+    let debris = avatar_core::deep::scan_interrupted_debris(&state.base_dir);
+
     match route_selected_model(config.selected_model.as_deref()) {
         SelectedModelRoute::Cloud(cloud_model) => {
             let Some(cli) = state.cli.as_ref() else {
@@ -3811,6 +3856,8 @@ fn deep_tick(state: &Arc<RuntimeState>, now: u64) -> bool {
                 return false;
             };
             let launch_request = avatar_devin::wake::DeepWakeRequest {
+                continuation: debris.clone(),
+                show_enabled: config.show_bridge_enabled,
                 mailbox_dir: state.mailbox.dir().to_path_buf(),
                 workdir: avatar_core::deep::work_dir(&state.base_dir),
                 deep_dir: state.base_dir.join("deep"),
@@ -3887,6 +3934,7 @@ fn deep_tick(state: &Arc<RuntimeState>, now: u64) -> bool {
             &request,
             config.deep_session_cap_minutes,
             now,
+            debris,
         ),
         SelectedModelRoute::Embedded(embedded_model) => {
             let entry = config
@@ -3905,6 +3953,7 @@ fn deep_tick(state: &Arc<RuntimeState>, now: u64) -> bool {
                     &request,
                     config.deep_session_cap_minutes,
                     now,
+                    debris,
                 ),
                 None => {
                     reject_deep(
@@ -3957,6 +4006,7 @@ struct DeepSnapshot {
     sessions_per_week: u32,
     gap_min_hours: u32,
     gap_max_hours: u32,
+    continuation_gap_hours: u32,
     sessions_last_week: usize,
     minutes_last_week: u64,
     pending_summary: Option<String>,
@@ -3986,6 +4036,7 @@ fn deep_snapshot(state: &Arc<RuntimeState>, config: &AppConfig) -> DeepSnapshot 
         sessions_per_week: config.deep_sessions_per_week,
         gap_min_hours: config.deep_gap_min_hours,
         gap_max_hours: config.deep_gap_max_hours,
+        continuation_gap_hours: config.deep_continuation_gap_hours,
         sessions_last_week: week_sessions.len(),
         minutes_last_week: week_sessions.iter().map(|s| s.duration_secs / 60).sum(),
         pending_summary: pending.as_ref().map(|r| r.summary.clone()),
@@ -4012,6 +4063,7 @@ fn set_deep_budget(
     sessions_per_week: u32,
     gap_min_hours: u32,
     gap_max_hours: u32,
+    continuation_gap_hours: u32,
 ) -> Result<(), String> {
     // Anti-typo rails, not policy: the ranges exist so a misplaced digit does
     // not silently become a 4000-minute session or a zero-frequency door.
@@ -4033,10 +4085,14 @@ fn set_deep_budget(
     if gap_min_hours > gap_max_hours {
         return Err("минимальный разрыв больше максимального".to_string());
     }
+    if !avatar_core::config::DEEP_CONTINUATION_GAP_HOURS_RANGE.contains(&continuation_gap_hours) {
+        return Err("разрыв продолжения вне диапазона 1..=24".to_string());
+    }
     let mut config = lock(&state.config)?;
     config.deep_session_cap_minutes = cap_minutes;
     config.deep_sessions_per_week = sessions_per_week;
     config.deep_gap_min_hours = gap_min_hours;
+    config.deep_continuation_gap_hours = continuation_gap_hours;
     config.deep_gap_max_hours = gap_max_hours;
     save_config(&config_path(), &config).map_err(|err| err.to_string())
 }
@@ -4647,6 +4703,11 @@ fn launch_local_wake(state: &Arc<RuntimeState>, model_name: &str) -> WakeAttempt
                 .lock()
                 .map(|config| config.deep_enabled)
                 .unwrap_or(false),
+            allow_show: thread_state
+                .config
+                .lock()
+                .map(|config| config.show_bridge_enabled)
+                .unwrap_or(false),
             // Eyes are proven, not assumed: LM Studio metadata first, then a
             // real one-pixel inference probe; only semantic verdicts cache.
             has_vision: lm_client
@@ -4868,6 +4929,11 @@ fn run_embedded_pipeline(
             .config
             .lock()
             .map(|config| config.deep_enabled)
+            .unwrap_or(false),
+        allow_show: state
+            .config
+            .lock()
+            .map(|config| config.show_bridge_enabled)
             .unwrap_or(false),
         has_vision: avatar_local::server::EmbeddedServer::find_mmproj(model_path).is_some(),
         // Embedded MCP is owner opt-in: the protocol is technically the same

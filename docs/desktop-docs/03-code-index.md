@@ -107,7 +107,7 @@
 
 | Symbol | File | Notes |
 |---|---|---|
-| `launch_local_deep_session` | `src/main.rs` | active marker + cooperative local deep thread + exactly-once outcome finalization |
+| `launch_local_deep_session` | `src/main.rs` | active marker + cooperative local deep thread + exactly-once outcome finalization; moves the owned `InterruptedDebris` into the thread for the wake framing borrow |
 | `run_lmstudio_deep_pipeline` | `src/main.rs` | LM Studio deep context in `deep/work`, owner-gated full exec at 300s |
 | `run_embedded_deep_pipeline` | `src/main.rs` | embedded deep context, whitelist-only exec at 300s |
 | `read_deep_progress` | `src/main.rs` | capped tail of `deep/work/progress.md` for live owner viewing |
@@ -123,6 +123,21 @@
 | `spawn_draw_bridge_worker` | `src/main.rs` | catch-unwind worker; writes result/trigger, journal line, clears in-flight marker only after trigger durability |
 | `draw_notice_due` | `src/main.rs` | pure gate: trigger exists + CLI ready + selected route is explicit cloud |
 | `draw_worker_running` | `src/main.rs` | atomic single-diffusion-job guard in `RuntimeState` |
+
+## ses51 additions
+
+|---|---|
+| freewill prompt control | `frontend/settings.html`/`settings.js`/`i18n.js` | textarea row for the owner line-of-will — the backend command and snapshot field existed unwired since the freewill feature; empty saves as None |
+| `allow_show` threading | `src/main.rs` | all four PetContext construction sites pass the owner bridge license into the local prompt pipeline; cloud deep passes `show_enabled` into DeepWakeRequest |
+| `scripts/install-release.ps1` | repo root script | build-release + stop widget + install outside target/ + autostart registration + start — the release update procedure as code |
+
+## ses50 additions
+
+|---|---|
+| deep continuation debris assembly | `src/main.rs` `deep_tick` | one `scan_interrupted_debris` per accepted launch, cloned into the cloud request and moved into local minds — outcome-honest upstream, so both genres render identical truth |
+| short cooldown in `finalize_deep` | `src/main.rs` | timeout/failed with live checkpoints rolls the fixed owner gap (`deep_continuation_gap_hours`) instead of the random long roll; completed/killed always the long roll — the reward belongs to the discipline, never to the interrupt |
+| `set_deep_budget` continuation param | `src/main.rs` | sixth validated field, range 1..=24; `DeepSnapshot.continuation_gap_hours` feeds the settings editor |
+| settings continuation control | `frontend/settings.html`/`settings.js`/`i18n.js` | «Разрыв продолжения, часов» number row wired through apply/snapshot with an English dictionary twin |
 
 ## ses44 additions
 

@@ -109,12 +109,26 @@
 | `exec_in_sandbox_with_timeout` | `exec.rs` | parameterized command ceiling; deep uses 300s without changing the 30s short reflex |
 | `ToolKind::DeepRequest` | `reply.rs` | parsed tool order: `tool_arg=summary`, `tool_body=plan`, both mandatory |
 | `ProtocolSchemaOptions::allow_deep` | `client.rs` | grammar gate for `deep_request`; permissive schema regression covers it |
-| `LocalDeepWake` / `LocalDeepOutcome` | `wake.rs` | deep framing plus cooperative cancellation and fresh-final verdict |
-| `run_local_deep_wake` | `wake.rs` | deep mode of the shared local agent pipeline, 24 iterations, progress/final contract |
+| `LocalDeepWake` / `LocalDeepOutcome` | `wake.rs` | deep framing plus cooperative cancellation, fresh-final verdict and optional `continuation` debris for the interrupted-depth truth block |
+| `run_local_deep_wake` | `wake.rs` | deep mode of the shared local agent pipeline, 60 iterations, progress/final contract |
 | `deep_request_feedback` | `wake.rs` | house-validates and writes exactly one pending request; malformed orders never reach scheduler |
 | `deep_missing_final_feedback` | `wake.rs` | stepwise completion nudge: fresh `progress.md` first, then exactly one `deep_final.md` write; never both actions in one order |
-| `SHORT_MAX_WORK_OPS` / `DEEP_MAX_WORK_OPS` | `wake.rs` | write/delete spam walls: 3 in short reflex, 12 in deep where file work is the genre itself |
+| `SHORT_MAX_WORK_OPS` / `DEEP_MAX_WORK_OPS` | `wake.rs` | write/delete spam walls: 3 in short reflex, 30 in deep where file work is the genre itself; `checkpoint-*.md` writes are exempt by owner decision — thread discipline never competes with results for the budget |
 | `appearance_allowed_in_wake` | `wake.rs` | genre wall: direct appearance sections and second artist inference exist only outside deep sessions |
+
+## ses51 additions
+
+| Symbol | File | Notes |
+|---|---|---|
+| `PromptCapabilities.allow_show` / `PetContext.allow_show` | `wake.rs` | owner license threading for the show bridge — tool docs render the order only while the door is licensed, closing the undocumented-vs-wall-knocking gap |
+| `free_time_menu_knows_real_capabilities` | `wake.rs` | menu must mention compose/garden/feed_read/memory_recall/file/redraw/search/sim; the no-draw guard is word-exact because «redraw» legitimately carries the substring |
+
+## ses50 additions
+
+| Symbol | File | Notes |
+|---|---|---|
+| `render_local_continuation` | `wake.rs` | local twin of the cloud continuation renderer — same house-truth block in the incarnation language, woven into `deep_wake_framing` |
+| checkpoint contract in deep framing | `wake.rs` | per-thread `checkpoint-<нить>.md` rules, startup discipline («карта открытых нитей»), archive ritual and the write-cap exemption fact, RU/EN paired |
 
 ## ses44 additions
 

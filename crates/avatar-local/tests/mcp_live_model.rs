@@ -159,6 +159,7 @@ fn live_embedded_full_wake_executes_mcp_order() {
         exec_timeout_secs: avatar_local::exec::SHORT_EXEC_TIMEOUT_SECS,
 
         allow_deep: false,
+        allow_show: true,
         has_vision: false,
         allow_mcp: true,
         mcp_servers: std::slice::from_ref(&server),

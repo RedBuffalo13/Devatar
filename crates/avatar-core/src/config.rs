@@ -91,6 +91,12 @@ pub struct AppConfig {
     pub deep_gap_min_hours: u32,
     #[serde(default = "default_deep_gap_max_hours")]
     pub deep_gap_max_hours: u32,
+    /// Short cooldown after a depth the wall cut short while its checkpoints
+    /// were alive: continuation of a preserved thread must not cool for days.
+    /// Applies only when the interrupted session actually wrote checkpoints —
+    /// the reward belongs to the discipline, never to the interrupt itself.
+    #[serde(default = "default_deep_continuation_gap_hours")]
+    pub deep_continuation_gap_hours: u32,
     /// Owner opt-in for the cloud show bridge: the creature may point at a
     /// shelf artifact and the house opens it in the owner's system viewer
     /// without an owner click. A visible but reversible effect — the same
@@ -188,12 +194,16 @@ fn default_deep_gap_min_hours() -> u32 {
 fn default_deep_gap_max_hours() -> u32 {
     72
 }
+fn default_deep_continuation_gap_hours() -> u32 {
+    3
+}
 
 /// Validation bounds for the owner-editable deep budget knobs — anti-typo
 /// rails, not policy: the policy is the owner's.
 pub const DEEP_CAP_MINUTES_RANGE: std::ops::RangeInclusive<u32> = 5..=240;
 pub const DEEP_SESSIONS_PER_WEEK_RANGE: std::ops::RangeInclusive<u32> = 1..=14;
 pub const DEEP_GAP_HOURS_RANGE: std::ops::RangeInclusive<u32> = 1..=336;
+pub const DEEP_CONTINUATION_GAP_HOURS_RANGE: std::ops::RangeInclusive<u32> = 1..=24;
 
 /// Which brain sources the widget may use. Each one degrades independently:
 /// a disabled or dead source never affects the others.
@@ -270,6 +280,7 @@ impl Default for AppConfig {
             deep_sessions_per_week: default_deep_sessions_per_week(),
             deep_gap_min_hours: default_deep_gap_min_hours(),
             deep_gap_max_hours: default_deep_gap_max_hours(),
+            deep_continuation_gap_hours: default_deep_continuation_gap_hours(),
             show_bridge_enabled: false,
             notifications_enabled: false,
             project_roots: default_project_roots(),

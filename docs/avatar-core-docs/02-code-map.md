@@ -10,7 +10,7 @@
 | `atomic.rs` | write-temp-then-rename persistence primitive | std fs/io | `config.rs`, `state.rs`, `mailbox.rs`, `appearance.rs`, downstream wake code |
 | `charter.rs` | owner law seeded once into mailbox in the incarnation language (`DEFAULT_CHARTER_RU`/`DEFAULT_CHARTER_EN`), never rewritten by the creature | `config::Lang`, std fs | wake prompts both brains |
 | `config.rs` | `AppConfig`, embedded-model library, config load/save, model-id validation including `local:`/`embedded:` namespaces | serde, `atomic.rs` | desktop commands, scheduler |
-| `deep.rs` | deep-form request validation/consume-once, budget bookkeeping (`history.json`/`active.json` outside creature reach), minute-honest cooldown rejections in the incarnation language | serde, `atomic.rs`, `config::Lang` | desktop deep scheduler, `avatar-local` deep_request tool, `avatar-devin` deep fate framing |
+| `deep.rs` | deep-form request validation/consume-once, budget bookkeeping (`history.json`/`active.json` outside creature reach), minute-honest cooldown rejections in the incarnation language, interrupted-session debris scan (`checkpoint-*.md` live/stale windows) and continuation-cooldown helpers | serde, `atomic.rs`, `config::Lang` | desktop deep scheduler, `avatar-local` deep_request tool, `avatar-devin` deep fate framing |
 | `download.rs` | cancelable SHA256-verified download pipeline shared by runtime/model downloads | std net/fs | desktop download commands |
 | `draw_bridge.rs` | cloud image-order mailbox contract: validation, consume-once, in-flight crash provenance, result/trigger files | serde, `atomic.rs` | desktop draw worker, `avatar-devin` prompt notice |
 | `free_will.rs` | wake-policy parsing, due-alarm and minimum-interval rules | std | `mailbox.rs`, scheduler |

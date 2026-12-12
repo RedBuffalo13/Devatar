@@ -3,6 +3,21 @@ const tauriEvent = window.__TAURI__?.event;
 
 const statusLine = document.getElementById('statusLine');
 const freeWill = document.getElementById('freeWill');
+const freewillPrompt = document.getElementById('freewillPrompt');
+const freewillPromptApply = document.getElementById('freewillPromptApply');
+
+if (freewillPromptApply) {
+  freewillPromptApply.addEventListener('click', async () => {
+    if (!invoke) return;
+    try {
+      const text = freewillPrompt.value.trim();
+      await invoke('set_freewill_prompt', { text: text === '' ? null : text });
+      note(t('строка воли применена'));
+    } catch (error) {
+      note(String(error));
+    }
+  });
+}
 const execEnabled = document.getElementById('execEnabled');
 const showBridgeEnabled = document.getElementById('showBridgeEnabled');
 const notificationsEnabled = document.getElementById('notificationsEnabled');
@@ -579,6 +594,9 @@ async function loadState() {
       }
     }
     freeWill.checked = Boolean(snapshot.freeWillEnabled);
+    if (freewillPrompt && document.activeElement !== freewillPrompt) {
+      freewillPrompt.value = snapshot.freewillPrompt || '';
+    }
     execEnabled.checked = Boolean(snapshot.execEnabled);
     showBridgeEnabled.checked = Boolean(snapshot.showBridgeEnabled);
     notificationsEnabled.checked = Boolean(snapshot.notificationsEnabled);
@@ -971,6 +989,7 @@ const deepCap = document.getElementById('deepCap');
 const deepPerWeek = document.getElementById('deepPerWeek');
 const deepGapMin = document.getElementById('deepGapMin');
 const deepGapMax = document.getElementById('deepGapMax');
+const deepContinuationGap = document.getElementById('deepContinuationGap');
 const deepStats = document.getElementById('deepStats');
 const deepBudgetApply = document.getElementById('deepBudgetApply');
 
@@ -996,6 +1015,7 @@ if (deepBudgetApply) {
         sessionsPerWeek: Number(deepPerWeek.value),
         gapMinHours: Number(deepGapMin.value),
         gapMaxHours: Number(deepGapMax.value),
+        continuationGapHours: Number(deepContinuationGap.value),
       });
       note(t('рамки глубины применены'));
     } catch (error) {
@@ -1011,6 +1031,7 @@ function applyDeepSnapshot(deep) {
   deepPerWeek.value = deep.sessionsPerWeek;
   deepGapMin.value = deep.gapMinHours;
   deepGapMax.value = deep.gapMaxHours;
+  deepContinuationGap.value = deep.continuationGapHours;
   if (deepStats) {
     deepStats.textContent = (window.I18N ? window.I18N.tp('{v0} сессий, {v1} минут', {v0: (deep.sessionsLastWeek), v1: (deep.minutesLastWeek)}) : `${deep.sessionsLastWeek} сессий, ${deep.minutesLastWeek} минут`);
   }

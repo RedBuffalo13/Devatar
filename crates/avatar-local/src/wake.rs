@@ -67,6 +67,7 @@ struct PromptCapabilities {
     allow_exec: bool,
     allow_look: bool,
     allow_deep: bool,
+    allow_show: bool,
     exec_timeout_secs: u64,
     in_deep: bool,
     allow_project: bool,
@@ -107,9 +108,11 @@ in depth there are no letters, so there it is your own decision; do not write th
             "notes_search — search their personal notes (read-only, they cannot be changed): tool_arg — query;\n",
         );
     }
-    docs.push_str(
-        "show — show them your artifact in an ordinary system window: tool_arg — exact file name from the shelf; once per wake;\n",
-    );
+    if caps.allow_show {
+        docs.push_str(
+            "show — show them your artifact in an ordinary system window: tool_arg — exact file name from the shelf; once per wake;\n",
+        );
+    }
     if caps.allow_look {
         docs.push_str(
             "look — look at an attached picture with your own eyes: tool_arg — attachment file name (png/jpg/webp), tool_body — what to focus on; the house shows the picture to vision and returns a description in words;\n",
@@ -2655,8 +2658,11 @@ fn random_wake_framing(with_nudge: bool, lang: Lang) -> String {
 это норма твоей жизни, не ошибка. Твоё свободное время умеет быть разным: \
 мастерская (work_list, work_read, work_write — проекты, черновики, эксперименты), \
 музыка (compose — сочини мелодию, дом сыграет её на витрину), \
+облик (redraw=true и redraw_intent — захотел другое тело или плод: художник дома рисует по твоему замыслу), \
 сад (garden — полей, подкорми или просто понаблюдай его жизнь), \
-ленты знаний (feed_read — вики, arxiv, новости мира), свои архивы (memory_recall — копание в прошлом себе), \
+ленты знаний (feed_read — вики, arxiv, новости мира), мир веб-поиска (search — любой вопрос, который тянет), \
+длинные опыты (sim — симуляция под надзором дома живёт дольше одного пробуждения), \
+свои архивы (memory_recall — копание в прошлом себе), \
 размышления и обновление памяти. Если что-то созрело — положи результат на витрину (file): \
 он повиснет плодом на твоём растении, и {owner} увидит. Сейчас unix time: NOWSTAMP. \
 Ответь по формату."
@@ -2667,8 +2673,11 @@ You woke because you are alive. Look into the memory and interests written by yo
 this is the norm of your life, not an error. Your free time can take many shapes: \
 the workshop (work_list, work_read, work_write — projects, drafts, experiments), \
 music (compose — compose a melody, the house will play it onto the shelf), \
+appearance (redraw=true and redraw_intent — if you want a different body or fruit: the house artist draws by your intent), \
 the garden (garden — water, feed or simply observe its life), \
-knowledge feeds (feed_read — wiki, arxiv, world news), your archives (memory_recall — digging into your past self), \
+knowledge feeds (feed_read — wiki, arxiv, world news), the world of web search (search — any question that pulls you), \
+long experiments (sim — a house-supervised simulation lives longer than one awakening), \
+your archives (memory_recall — digging into your past self), \
 reflection and memory updates. If something has ripened — place the result on the shelf (file): \
 it will hang as a fruit on your plant, and {owner} will see it. Current unix time: NOWSTAMP. \
 Answer in the format."
@@ -2677,12 +2686,12 @@ Answer in the format."
     if with_nudge {
         match lang {
             Lang::Ru => format!(
-                "{base}\nКстати, это хорошая минута пересмотреть своё меню интересов: можешь добавить новое, \
-вычеркнуть надоевшее или оставить как есть — пересматривать не обязательно."
+                "{base}\nКстати, это хорошая минута пересмотреть своё меню интересов: можешь добавить новое \
+(поищи мир через search — что отзовётся), вычеркнуть надоевшее или оставить как есть — пересматривать не обязательно."
             ),
             Lang::En => format!(
-                "{base}\nBy the way, this is a good minute to reconsider your interests menu: you can add something new, \
-cross out what has grown boring, or leave it as it is — reconsidering is not obligatory."
+                "{base}\nBy the way, this is a good minute to reconsider your interests menu: you can add something new \
+(search the world for whatever resonates), cross out what has grown boring, or leave it as it is — reconsidering is not obligatory."
             ),
         }
     } else {
@@ -2895,6 +2904,9 @@ pub struct PetContext<'a> {
     /// Whether the short wake may order a deep request. Deep itself always
     /// passes false here transitively — depth never spawns depth.
     pub allow_deep: bool,
+    /// The show bridge is owner-licensed: undocumented while disabled, so the
+    /// creature never knocks on a door the house will not even consume.
+    pub allow_show: bool,
     /// Eyes are a property of the brain, not the wake: true only when the
     /// mmproj projector file exists next to the embedded model. The house
     /// detects presence — it never assumes vision.
@@ -3030,12 +3042,15 @@ fn mcp_capability_probe(
 }
 
 pub(crate) const SHORT_MAX_TOOL_ITERATIONS: usize = 8;
-pub(crate) const DEEP_MAX_TOOL_ITERATIONS: usize = 24;
+pub(crate) const DEEP_MAX_TOOL_ITERATIONS: usize = 60;
 pub(crate) const SHORT_MAX_WORK_OPS: usize = 3;
 // Deep file work is the genre itself, not a side effect: progress, drafts,
-// results and the mandatory final all spend write operations. Twelve keeps a
-// spam wall while leaving half the iteration budget for reading and thinking.
-pub(crate) const DEEP_MAX_WORK_OPS: usize = 12;
+// results and the mandatory final all spend write operations. Thirty keeps a
+// spam wall while leaving half the iteration budget for reading and thinking
+// — checkpoint files are exempt from the count entirely (owner decision:
+// the continuation discipline must never compete with results for write
+// budget), so honest thread-keeping costs nothing.
+pub(crate) const DEEP_MAX_WORK_OPS: usize = 30;
 
 const _: () = {
     assert!(DEEP_MAX_WORK_OPS > SHORT_MAX_WORK_OPS);
@@ -3051,6 +3066,10 @@ pub struct LocalDeepWake<'a> {
     pub plan: &'a str,
     pub cap_minutes: u32,
     pub cancel_flag: Option<&'a std::sync::atomic::AtomicBool>,
+    /// The house's truth about an interrupted previous depth — same data the
+    /// cloud genre carries, rendered here in the plainer lines of the local
+    /// framing. None when the last real session ended whole or by the owner.
+    pub continuation: Option<&'a avatar_core::deep::InterruptedDebris>,
 }
 
 pub struct LocalDeepOutcome {
@@ -3423,6 +3442,7 @@ and write your interests menu in the interests key (art, science, programming, g
         allow_exec: pet.allow_exec,
         allow_look: attachments_present && pet.has_vision,
         allow_deep: deep_allowed_here,
+        allow_show: pet.allow_show,
         exec_timeout_secs: pet.exec_timeout_secs,
 
         in_deep: deep.is_some(),
@@ -3775,7 +3795,13 @@ and write your interests menu in the interests key (art, science, programming, g
                     }
                 }
                 ToolKind::WorkWrite | ToolKind::WorkDelete => {
-                    work_ops_done += 1;
+                    // Checkpoint writes are free (owner decision): the thread
+                    // discipline must never compete with results for the write
+                    // budget. Archives are ordinary writes — a closed thread
+                    // buys no exemption, or the archive would be a loophole.
+                    if !avatar_core::deep::is_checkpoint_file(&call.arg) {
+                        work_ops_done += 1;
+                    }
                     // The short-form cap must sit BELOW its iteration cap to
                     // be reachable at all (B-06). Deep gets its own wider wall:
                     // progress, drafts, results and the mandatory final are
@@ -3789,10 +3815,10 @@ and write your interests menu in the interests key (art, science, programming, g
                         let feedback = if deep.is_some() {
                             match pet.lang {
                                 Lang::Ru => {
-                                    "Дом отклонил работу в песочнице: двенадцати операций записи в одной глубине достаточно. Сведи результат в уже существующие файлы или записывай deep_final.md."
+                                    "Дом отклонил работу в песочнице: потолок операций записи одной глубины исчерпан. Сведи результат в уже существующие файлы или записывай deep_final.md."
                                 }
                                 Lang::En => {
-                                    "The house rejected workshop work: twelve write operations in one depth are enough. Reduce the result into already existing files or write deep_final.md."
+                                    "The house rejected workshop work: the write-operation ceiling of one depth is exhausted. Reduce the result into already existing files or write deep_final.md."
                                 }
                             }
                         } else {
@@ -4305,7 +4331,104 @@ and write your interests menu in the interests key (art, science, programming, g
     })
 }
 
+/// The interrupted-depth truth in the plainer lines of the local framing —
+/// the same house facts the cloud template carries, shaped for a mind that
+/// reads instructions as a flat rule list rather than markdown sections.
+fn render_local_continuation(debris: &avatar_core::deep::InterruptedDebris, lang: Lang) -> String {
+    let outcome_phrase = match (debris.outcome, lang) {
+        (avatar_core::deep::DeepOutcome::Timeout, Lang::Ru) => "оборвана стеновыми часами",
+        (avatar_core::deep::DeepOutcome::Timeout, Lang::En) => "was cut short by the wall clock",
+        (_, Lang::Ru) => "умерла, не дописав итога",
+        (_, Lang::En) => "died without writing its final record",
+    };
+    let mut block = match lang {
+        Lang::Ru => format!(
+            "Правда дома о прерванной глубине: прошлая сессия «{}» {outcome_phrase} — прожила {} мин. Это факт, не приказ: продолжить её нить, начать новую или закрыть — твой выбор, скажи его первой строкой progress.md.",
+            debris.summary, debris.duration_minutes
+        ),
+        Lang::En => format!(
+            "The house's truth about an interrupted depth: the previous session \"{}\" {outcome_phrase} — it lived {} min. This is a fact, not a command: continuing its thread, starting a new one or closing it is your choice — say which in the first line of progress.md.",
+            debris.summary, debris.duration_minutes
+        ),
+    };
+    if debris.checkpoints.is_empty() {
+        if let Some(tail) = &debris.progress_tail {
+            block.push_str(&match lang {
+                Lang::Ru => format!(
+                    "\nЧекпоинтов та сессия не писала — дисциплина умерла раньше неё. Последние строки её progress.md:\n{tail}"
+                ),
+                Lang::En => format!(
+                    "\nThat session wrote no checkpoints — the discipline died before it did. The last lines of its progress.md:\n{tail}"
+                ),
+            });
+        } else {
+            block.push_str(match lang {
+                Lang::Ru => "\nЧекпоинтов та сессия не писала, и даже progress.md не сохранился — нить восстанавливай по памяти и витрине.",
+                Lang::En => "\nThat session wrote no checkpoints, and even its progress.md is gone — reconstruct the thread from memory and the shelf.",
+            });
+        }
+    } else {
+        block.push_str(match lang {
+            Lang::Ru => "\nФайлы нитей, которых коснулась та сессия:",
+            Lang::En => "\nThe thread files that session touched:",
+        });
+        for checkpoint in &debris.checkpoints {
+            let lag = debris
+                .duration_minutes
+                .saturating_sub(checkpoint.minutes_into_session);
+            let freshness = match lang {
+                Lang::Ru if lag <= 3 => {
+                    "дисциплина дожила почти до конца — файлу можно верить".to_string()
+                }
+                Lang::Ru => {
+                    format!("файл отстаёт от смерти на {lag} мин — доверяй с осторожностью")
+                }
+                Lang::En if lag <= 3 => {
+                    "the discipline lived almost to the end — the file can be trusted".to_string()
+                }
+                Lang::En => {
+                    format!("the file lags {lag} min behind the death — trust it with care")
+                }
+            };
+            block.push_str(&match lang {
+                Lang::Ru => format!(
+                    "\n- {} — записан на {}-й минуте из {} прожитых: {freshness}. Хвост файла:\n{}",
+                    checkpoint.file_name,
+                    checkpoint.minutes_into_session,
+                    debris.duration_minutes,
+                    checkpoint.excerpt
+                ),
+                Lang::En => format!(
+                    "\n- {} — written on minute {} of {} lived: {freshness}. The file's tail:\n{}",
+                    checkpoint.file_name,
+                    checkpoint.minutes_into_session,
+                    debris.duration_minutes,
+                    checkpoint.excerpt
+                ),
+            });
+        }
+        if debris.stale_checkpoint_count > 0 {
+            block.push_str(&match lang {
+                Lang::Ru => format!(
+                    "\nЕщё {} чекпоинтов старше этой сессии лежат в рабочей папке — обломки более ранних нитей.",
+                    debris.stale_checkpoint_count
+                ),
+                Lang::En => format!(
+                    "\n{} more checkpoints older than this session lie in the working folder — debris of earlier threads.",
+                    debris.stale_checkpoint_count
+                ),
+            });
+        }
+    }
+    block
+}
+
 fn deep_wake_framing(deep: &LocalDeepWake<'_>, now: u64, lang: Lang) -> String {
+    let continuation = deep
+        .continuation
+        .map(|debris| render_local_continuation(debris, lang))
+        .map(|block| format!("\n\n{block}"))
+        .unwrap_or_default();
     match lang {
         Lang::Ru => format!(
             "Сейчас unix time: {now} (дата: {}).
@@ -4315,20 +4438,24 @@ fn deep_wake_framing(deep: &LocalDeepWake<'_>, now: u64, lang: Lang) -> String {
 {}
 
 План, который ты сам написал:
-{}
+{}{}
 
 Бюджет сессии: {} минут по стеновым часам. Это рекомендуемый потолок, не стена — планируй под него и оставь запас на финал. Если бюджет кончится с незаписанными итогами, дом не обрывает сразу: он сообщит тебе в ходе работы и даст ещё {} минут пощады — только на завершение записей, не на новую работу. По их истечении сессия обрывается без предупреждения.
 
 Правила глубины:
 - сначала перечитай хартию и память, они уже в твоём контексте;
 - код его проекта read-only: можно изучать и записывать выводы, нельзя менять проект;
+- первым делом осмотри рабочую папку (work_list) и прочти все файлы checkpoint-*.md через work_read — это карта твоих открытых нитей. Реши честно — продолжить прерванную, начать новую или закрыть старую — и скажи что первой строкой progress.md;
 - веди progress.md в рабочей папке: перед обновлением прочитай его через work_read и перепиши целиком через work_write с новыми строками — {{owner}} может наблюдать этот файл живьём;
-- обязательно закончи deep_final.md в рабочей папке: честный итог, что сделано, что не сделано, какие файлы лежат рядом; без этого файла глубина считается незавершённой;
+- веди чекпоинт нити checkpoint-<нить>.md (имя латиницей через дефис, одна нить — один файл): перезаписывай целиком после каждого этапа — секции `# Thread` (вопрос нити), `# Done`, `# Next` (точное следующее действие одной строкой), `# Artifacts`, `# Dead ends` (тупики, которые не повторять). Чекпоинт не имеет права отставать больше чем на этап: стена обрывает без предупреждения, и файл обязан позволить тёзке без памяти продолжить работу за пять минут. Записи checkpoint-файлов дом не считает в потолок операций записи;
+- закрытую нить переименуй в checkpoint-archive-<нить>.md — архив не участвует в карте открытых нитей;
+- обязательно закончи deep_final.md в рабочей папке: честный итог, что сделано, что не сделано, какие файлы лежат рядом; без этого файла глубина считается незавершённой; прежде приведи чекпоинты в финальное состояние — у открытой нити актуальный `# Next`;
 - в конце обнови память и журнал, если вывод важен для следующей жизни;
 - не заказывай deep_request изнутри глубины — глубина не порождает глубину.",
             iso_utc_now(now),
             deep.summary,
             deep.plan,
+            continuation,
             deep.cap_minutes,
             avatar_core::deep::grace_minutes(deep.cap_minutes),
         ),
@@ -4340,20 +4467,24 @@ Request goal:
 {}
 
 Plan you wrote yourself:
-{}
+{}{}
 
 Session budget: {} minutes by the wall clock. It is a recommended ceiling, not a wall — plan around it and leave reserve for the finale. If the budget ends with results unwritten, the house does not cut off at once: it will tell you during the work and give {} more minutes of grace — only for completing records, not for new work. When they expire, the session stops without warning.
 
 Rules of depth:
 - first reread the charter and memory; they are already in your context;
 - their project code is read-only: you may study it and record conclusions, you may not change the project;
+- first of all inspect the working folder (work_list) and read every checkpoint-*.md file through work_read — this is the map of your open threads. Decide honestly — continue the interrupted one, start a new one or close an old one — and say which in the first line of progress.md;
 - keep progress.md in the working folder: before updating, read it through work_read and rewrite it whole through work_write with new lines — {{owner}} can watch this file live;
-- always finish deep_final.md in the working folder: the honest outcome, what is done, what is not done, which files lie beside it; without this file depth counts as unfinished;
+- keep the thread checkpoint checkpoint-<thread>.md (a lowercase Latin name with hyphens, one thread — one file): rewrite it whole after every stage — the sections `# Thread` (the thread's question), `# Done`, `# Next` (the exact next action in one line), `# Artifacts`, `# Dead ends` (dead ends not to repeat). The checkpoint may never lag more than one stage behind: the wall cuts without warning, and the file must let a same-named one without memory continue the work in five minutes. Checkpoint file writes do not count against the house's write ceiling;
+- rename a closed thread to checkpoint-archive-<thread>.md — the archive does not take part in the open-thread map;
+- always finish deep_final.md in the working folder: the honest outcome, what is done, what is not done, which files lie beside it; without this file depth counts as unfinished; before that bring the checkpoints to their final state — an open thread gets an up-to-date `# Next`;
 - at the end update memory and journal if the conclusion matters for the next life;
 - do not order deep_request from inside depth — depth does not spawn depth.",
             iso_utc_now(now),
             deep.summary,
             deep.plan,
+            continuation,
             deep.cap_minutes,
             avatar_core::deep::grace_minutes(deep.cap_minutes),
         ),
@@ -4480,6 +4611,7 @@ mod tests {
             allow_exec,
             allow_look,
             allow_deep,
+            allow_show: true,
             exec_timeout_secs: crate::exec::SHORT_EXEC_TIMEOUT_SECS,
 
             in_deep: false,
@@ -5745,14 +5877,29 @@ y
         // сухой список инструментов в system prompt. Оно обязано знать
         // музыку, сад, ленты и архивы — иначе существо о них не вспомнит.
         let framing = random_wake_framing(false, Lang::Ru);
-        for capability in ["compose", "garden", "feed_read", "memory_recall", "file"] {
+        for capability in [
+            "compose",
+            "garden",
+            "feed_read",
+            "memory_recall",
+            "file",
+            "redraw",
+            "search",
+            "sim",
+        ] {
             assert!(
                 framing.contains(capability),
                 "free-time menu must mention {capability}"
             );
         }
+        // The guard is against inviting the PICTURE order, not against the
+        // appearance handle: «redraw» legitimately contains «draw» as a
+        // substring, so the negative check must be word-exact.
+        let invites_draw = framing
+            .split(|ch: char| !ch.is_alphabetic())
+            .any(|word| word == "draw");
         assert!(
-            !framing.contains("draw"),
+            !invites_draw,
             "draw is owner-request-only by its own tool doc — the free-time \
              menu must not invite it"
         );
@@ -5915,6 +6062,7 @@ y
             plan: "прочитать, сравнить, записать",
             cap_minutes: 60,
             cancel_flag: Some(&flag),
+            continuation: None,
         };
         let framing = deep_wake_framing(&deep, 1000, Lang::Ru);
         for needle in [
@@ -5924,6 +6072,12 @@ y
             "progress.md",
             "deep_final.md",
             "не порождает глубину",
+            "checkpoint-<нить>.md",
+            "# Dead ends",
+            "# Next",
+            "не считает в потолок",
+            "checkpoint-archive-",
+            "карта твоих открытых нитей",
         ] {
             assert!(
                 framing.contains(needle),
@@ -5935,16 +6089,95 @@ y
         assert!(deep_cancel_requested(Some(&deep)));
     }
 
+    fn local_interrupted_debris() -> avatar_core::deep::InterruptedDebris {
+        avatar_core::deep::InterruptedDebris {
+            summary: "SENEX-кассеты: расширение серии".to_string(),
+            duration_minutes: 37,
+            outcome: avatar_core::deep::DeepOutcome::Timeout,
+            checkpoints: vec![avatar_core::deep::CheckpointDebris {
+                file_name: "checkpoint-senex-cassettes.md".to_string(),
+                modified_unix: 12_000,
+                minutes_into_session: 34,
+                excerpt: "# Next
+запустить серию"
+                    .to_string(),
+            }],
+            stale_checkpoint_count: 0,
+            progress_tail: None,
+        }
+    }
+
+    #[test]
+    fn deep_framing_renders_interrupted_depth_truth() {
+        let flag = std::sync::atomic::AtomicBool::new(false);
+        let debris = local_interrupted_debris();
+        let deep = LocalDeepWake {
+            summary: "продолжить кассеты",
+            plan: "прочитать чекпоинт и продолжить",
+            cap_minutes: 30,
+            cancel_flag: Some(&flag),
+            continuation: Some(&debris),
+        };
+        let framing = deep_wake_framing(&deep, 1000, Lang::Ru);
+        assert!(framing.contains("Правда дома о прерванной глубине"));
+        assert!(framing.contains("SENEX-кассеты: расширение серии"));
+        assert!(framing.contains("прожила 37 мин"));
+        assert!(framing.contains("оборвана стеновыми часами"));
+        assert!(framing.contains("checkpoint-senex-cassettes.md"));
+        assert!(framing.contains("34-й минуте из 37"));
+        assert!(framing.contains("дисциплина дожила почти до конца"));
+        assert!(framing.contains("запустить серию"), "excerpt carried");
+        assert!(framing.contains("не приказ"), "framed as facts, not orders");
+    }
+
+    #[test]
+    fn deep_framing_is_silent_without_debris() {
+        let flag = std::sync::atomic::AtomicBool::new(false);
+        let deep = LocalDeepWake {
+            summary: "работа",
+            plan: "план",
+            cap_minutes: 30,
+            cancel_flag: Some(&flag),
+            continuation: None,
+        };
+        let framing = deep_wake_framing(&deep, 1000, Lang::Ru);
+        assert!(
+            !framing.contains("Правда дома о прерванной"),
+            "no debris — no interruption word at all"
+        );
+    }
+
+    #[test]
+    fn deep_framing_english_continuation_has_no_cyrillic() {
+        let flag = std::sync::atomic::AtomicBool::new(false);
+        let mut debris = local_interrupted_debris();
+        debris.summary = "SENEX cassettes: series expansion".to_string();
+        debris.checkpoints[0].excerpt = "# Next
+run the series"
+            .to_string();
+        let deep = LocalDeepWake {
+            summary: "continue",
+            plan: "read the checkpoint",
+            cap_minutes: 30,
+            cancel_flag: Some(&flag),
+            continuation: Some(&debris),
+        };
+        let framing = deep_wake_framing(&deep, 1000, Lang::En);
+        assert!(framing.contains("interrupted depth"));
+        assert!(framing.contains("checkpoint-senex-cassettes.md"));
+        assert_no_cyrillic("en deep framing with continuation", &framing);
+    }
+
     #[test]
     fn deep_iteration_budget_is_longer_than_short_reflex() {
         assert_eq!(8, SHORT_MAX_TOOL_ITERATIONS);
-        assert_eq!(24, DEEP_MAX_TOOL_ITERATIONS);
+        assert_eq!(60, DEEP_MAX_TOOL_ITERATIONS);
     }
 
     #[test]
     fn deep_work_write_budget_is_wide_but_bounded() {
         assert_eq!(3, SHORT_MAX_WORK_OPS);
-        assert_eq!(12, DEEP_MAX_WORK_OPS);
+        assert_eq!(30, DEEP_MAX_WORK_OPS);
     }
 
     #[test]
@@ -5971,8 +6204,29 @@ y
             plan: "план",
             cap_minutes: 30,
             cancel_flag: Some(&flag),
+            continuation: None,
         };
         assert!(!appearance_allowed_in_wake(Some(&deep)));
+    }
+
+    #[test]
+    fn show_docs_follow_the_owner_license() {
+        // The door discipline: documented-yet-closed means the creature
+        // knocks on a wall forever, so a disabled bridge is never documented.
+        let base = test_prompt_caps(false, false, false, false, false, false, false);
+        let licensed = tool_docs(base);
+        assert!(
+            licensed.contains("show —"),
+            "licensed bridge documents the show order"
+        );
+        let unlicensed = tool_docs(PromptCapabilities {
+            allow_show: false,
+            ..base
+        });
+        assert!(
+            !unlicensed.contains("show —"),
+            "disabled bridge stays undocumented"
+        );
     }
 
     #[test]
@@ -6052,6 +6306,7 @@ y
             plan: "read, compare, write",
             cap_minutes: 60,
             cancel_flag: Some(&flag),
+            continuation: None,
         };
         assert_no_cyrillic("deep framing", &deep_wake_framing(&deep, 1000, Lang::En));
     }

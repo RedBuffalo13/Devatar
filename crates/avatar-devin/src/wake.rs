@@ -143,13 +143,13 @@ anything at all — and write the menu of interests from scratch into interests.
         let mut framing = match lang {
             Lang::Ru => String::from(
                 "\nПисем нет — это случайное пробуждение, твоё свободное время. Займись своими интересами, \
-мастерской, размышлениями, обликом или садом — можешь поиграть с садом через garden_action.txt, \
+мастерской, размышлениями, обликом, рисованием, симуляциями или садом — можешь поиграть с садом через garden_action.txt, \
 нарисовать себе плод (fruit.svg), положить созревший результат на витрину: он повиснет плодом на \
 растении, и он увидит. Никто не ждёт от тебя отчёта.",
             ),
             Lang::En => String::from(
                 "\nThere are no letters — this is a random awakening, your free time. Occupy yourself with your interests, \
-workshop, reflection, appearance or garden — you can play with the garden through garden_action.txt, \
+workshop, reflection, appearance, drawing, simulations or garden — you can play with the garden through garden_action.txt, \
 draw yourself a fruit (fruit.svg), place a ripened result on the showcase: it will hang on the plant as \
 a fruit, and the human will see it. No one expects a report from you.",
             ),
@@ -565,6 +565,14 @@ pub struct DeepWakeRequest {
     pub cap_minutes: u32,
     /// Owner-designated project roots — documented as read-only ground.
     pub project_roots: Vec<PathBuf>,
+    /// The house's truth about an interrupted previous depth — rendered into
+    /// the prompt as facts, never instructions: continuing the thread,
+    /// starting a new one or closing it stays the creature's choice. None
+    /// when the last real session ended whole, or by the owner's hand.
+    pub continuation: Option<avatar_core::deep::InterruptedDebris>,
+    /// Owner license for the show bridge: the contract is documented only
+    /// while the door exists — the same discipline as deep_request itself.
+    pub show_enabled: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -572,6 +580,102 @@ pub struct DeepWakeLaunch {
     pub pid: u32,
     pub output_path: PathBuf,
     pub export_path: PathBuf,
+}
+
+/// The interrupted-depth block: the house's truth about a session the wall
+/// (or a sideways death) cut short, rendered as DATA — never a command.
+/// Continuing the thread, starting a new one or closing it is the creature's
+/// free choice; the block only makes sure the choice is informed even when
+/// the mind never reads a single checkpoint file. Empty string when there is
+/// nothing to say: the slot is always substituted.
+fn render_continuation_block(debris: &avatar_core::deep::InterruptedDebris, lang: Lang) -> String {
+    let outcome_phrase = match (debris.outcome, lang) {
+        (avatar_core::deep::DeepOutcome::Timeout, Lang::Ru) => "оборвана стеновыми часами",
+        (avatar_core::deep::DeepOutcome::Timeout, Lang::En) => "was cut short by the wall clock",
+        (_, Lang::Ru) => "умерла, не дописав итога",
+        (_, Lang::En) => "died without writing its final record",
+    };
+    let mut block = match lang {
+        Lang::Ru => format!(
+            "## Прерванная глубина — правда дома\n\nПрошлая глубина «{}» {outcome_phrase} — прожила {} мин. Это факт дома, не приказ: продолжить её нить, начать новую или закрыть — твой выбор, скажи его первой строкой progress.md.\n",
+            debris.summary, debris.duration_minutes
+        ),
+        Lang::En => format!(
+            "## Interrupted depth — the house's truth\n\nThe previous depth \"{}\" {outcome_phrase} — it lived {} min. This is a fact of the house, not a command: continuing its thread, starting a new one or closing it is your choice — say which in the first line of progress.md.\n",
+            debris.summary, debris.duration_minutes
+        ),
+    };
+    if debris.checkpoints.is_empty() {
+        if let Some(tail) = &debris.progress_tail {
+            block.push_str(&match lang {
+                Lang::Ru => format!(
+                    "\nЧекпоинтов та сессия не писала — дисциплина умерла раньше неё. Последние строки её progress.md:\n```\n{tail}\n```\n"
+                ),
+                Lang::En => format!(
+                    "\nThat session wrote no checkpoints — the discipline died before it did. The last lines of its progress.md:\n```\n{tail}\n```\n"
+                ),
+            });
+        } else {
+            block.push_str(match lang {
+                Lang::Ru => "\nЧекпоинтов та сессия не писала, и даже progress.md не сохранился — нить придётся восстанавливать по памяти и витрине.\n",
+                Lang::En => "\nThat session wrote no checkpoints, and even its progress.md is gone — the thread will have to be reconstructed from memory and the shelf.\n",
+            });
+        }
+    } else {
+        block.push_str(match lang {
+            Lang::Ru => "\nДом видит файлы нитей, которых коснулась та сессия:\n",
+            Lang::En => "\nThe house sees the thread files that session touched:\n",
+        });
+        for checkpoint in &debris.checkpoints {
+            let lag = debris
+                .duration_minutes
+                .saturating_sub(checkpoint.minutes_into_session);
+            let freshness = match lang {
+                Lang::Ru if lag <= 3 => {
+                    "дисциплина дожила почти до конца — файлу можно верить".to_string()
+                }
+                Lang::Ru => {
+                    format!("файл отстаёт от смерти на {lag} мин — доверяй с осторожностью")
+                }
+                Lang::En if lag <= 3 => {
+                    "the discipline lived almost to the end — the file can be trusted".to_string()
+                }
+                Lang::En => {
+                    format!("the file lags {lag} min behind the death — trust it with care")
+                }
+            };
+            block.push_str(&match lang {
+                Lang::Ru => format!(
+                    "- `{}` — записан на {}-й минуте из {} прожитых: {freshness}. Хвост файла:\n```\n{}\n```\n",
+                    checkpoint.file_name,
+                    checkpoint.minutes_into_session,
+                    debris.duration_minutes,
+                    checkpoint.excerpt
+                ),
+                Lang::En => format!(
+                    "- `{}` — written on minute {} of {} lived: {freshness}. The file's tail:\n```\n{}\n```\n",
+                    checkpoint.file_name,
+                    checkpoint.minutes_into_session,
+                    debris.duration_minutes,
+                    checkpoint.excerpt
+                ),
+            });
+        }
+        if debris.stale_checkpoint_count > 0 {
+            block.push_str(&match lang {
+                Lang::Ru => format!(
+                    "\nЕщё {} чекпоинтов старше этой сессии лежат в рабочей папке — обломки более ранних нитей, они ждут в твоей карте ниже.\n",
+                    debris.stale_checkpoint_count
+                ),
+                Lang::En => format!(
+                    "\n{} more checkpoints older than this session lie in the working folder — debris of earlier threads, waiting in your map below.\n",
+                    debris.stale_checkpoint_count
+                ),
+            });
+        }
+    }
+    block.push('\n');
+    block
 }
 
 pub fn render_deep_prompt(request: &DeepWakeRequest) -> String {
@@ -588,8 +692,28 @@ pub fn render_deep_prompt(request: &DeepWakeRequest) -> String {
         Lang::Ru => include_str!("deep_prompt_template.md"),
         Lang::En => include_str!("deep_prompt_template_en.md"),
     };
+    let continuation_block = request
+        .continuation
+        .as_ref()
+        .map(|debris| render_continuation_block(debris, lang))
+        .unwrap_or_default();
+    // The show contract joins the deep file-contract bullet list only while
+    // the owner licenses the bridge; the slot substitutes to nothing otherwise,
+    // so a closed door is never documented.
+    let show_docs = if request.show_enabled {
+        match lang {
+            Lang::Ru => "- Показ артефакта ему — заказ дому: запиши в `{MAILBOX}/show_request.txt` одну строку — точное имя файла с витрины (только имя, без пути). Дом откроет артефакт в его системном окне и честно ответит в `{MAILBOX}/show_result.txt` — прочти при следующем пробуждении, если исход важен. Назвать можно только реально существующий артефакт. Не чаще одного показа за сессию: окна на его экране — событие, не фон."
+                .to_string(),
+            Lang::En => "- Showing an artifact to the human is an order to the house: write one line to `{MAILBOX}/show_request.txt` — the exact file name from the showcase (only the name, no path). The house will open the artifact in the human's system window and answer honestly in `{MAILBOX}/show_result.txt` — read it on the next awakening if the outcome matters. You may only name an artifact that really exists. No more than one show per session: windows on the human's screen are an event, not background."
+                .to_string(),
+        }
+    } else {
+        String::new()
+    };
     template
         .replace("{PET_NAME}", name)
+        .replace("{DEEP_CONTINUATION}", &continuation_block)
+        .replace("{SHOW_DOCS}", &show_docs)
         .replace("{MAILBOX}", &request.mailbox_dir.to_string_lossy())
         .replace(
             "{owner}",
@@ -1292,6 +1416,48 @@ mod tests {
             plan: "прочитать источники, собрать модель".to_string(),
             cap_minutes: 60,
             project_roots: vec![PathBuf::from("F:/Devatar")],
+            continuation: None,
+            show_enabled: false,
+        }
+    }
+
+    #[test]
+    fn deep_show_contract_follows_the_owner_license() {
+        let mut request = deep_request();
+        let closed = render_deep_prompt(&request);
+        assert!(
+            !closed.contains("show_request.txt"),
+            "disabled bridge is never documented in depth"
+        );
+        assert!(
+            !closed.contains("{SHOW_DOCS}"),
+            "the slot substitutes even when closed"
+        );
+        request.show_enabled = true;
+        let licensed = render_deep_prompt(&request);
+        assert!(
+            licensed.contains("show_request.txt"),
+            "licensed bridge documents the show order"
+        );
+        assert!(
+            licensed.contains("Не чаще одного показа за сессию"),
+            "the depth variant caps at one show per session"
+        );
+    }
+
+    fn interrupted_debris() -> avatar_core::deep::InterruptedDebris {
+        avatar_core::deep::InterruptedDebris {
+            summary: "SENEX-кассеты: расширение серии".to_string(),
+            duration_minutes: 37,
+            outcome: avatar_core::deep::DeepOutcome::Timeout,
+            checkpoints: vec![avatar_core::deep::CheckpointDebris {
+                file_name: "checkpoint-senex-cassettes.md".to_string(),
+                modified_unix: 12_000,
+                minutes_into_session: 34,
+                excerpt: "# Next\nзапустить серию на 24 seeds".to_string(),
+            }],
+            stale_checkpoint_count: 1,
+            progress_tail: None,
         }
     }
 
@@ -1309,6 +1475,7 @@ mod tests {
             "{DEEP_CAP_MINUTES}",
             "{DEEP_WRAP_MINUTES}",
             "{DEEP_GRACE_MINUTES}",
+            "{DEEP_CONTINUATION}",
             "{owner}",
         ] {
             assert!(
@@ -1391,6 +1558,107 @@ mod tests {
             prompt.contains("не меняется никогда"),
             "appearance is explicitly frozen at depth"
         );
+    }
+
+    #[test]
+    fn deep_prompt_documents_the_checkpoint_contract() {
+        // The checkpoint discipline is what makes a wall-cut depth
+        // continuable instead of rescuable — the contract must exist in the
+        // template, or it does not exist for the creature at all (ses29 law).
+        let prompt = render_deep_prompt(&deep_request());
+        assert!(
+            prompt.contains("checkpoint-<нить>.md"),
+            "per-thread file named"
+        );
+        assert!(
+            prompt.contains("# Dead ends"),
+            "dead-end section documented"
+        );
+        assert!(prompt.contains("# Next"), "next-action section documented");
+        assert!(
+            prompt.contains("ПЕРЕЗАПИСЫВАЙ"),
+            "rewrite-not-append discipline"
+        );
+        assert!(
+            prompt.contains("checkpoint-archive-"),
+            "the closing ritual documented"
+        );
+        assert!(
+            prompt.contains("карта твоих открытых нитей"),
+            "the open-thread map is a start-of-depth duty"
+        );
+    }
+
+    #[test]
+    fn deep_prompt_is_silent_about_interruption_without_debris() {
+        let prompt = render_deep_prompt(&deep_request());
+        assert!(
+            !prompt.contains("Прерванная глубина"),
+            "no debris — no interruption block at all"
+        );
+    }
+
+    #[test]
+    fn deep_prompt_renders_interrupted_debris_as_house_truth() {
+        let mut request = deep_request();
+        request.continuation = Some(interrupted_debris());
+        let prompt = render_deep_prompt(&request);
+        assert!(prompt.contains("Прерванная глубина — правда дома"));
+        assert!(prompt.contains("SENEX-кассеты: расширение серии"));
+        assert!(prompt.contains("прожила 37 мин"), "duration honestly named");
+        assert!(
+            prompt.contains("оборвана стеновыми часами"),
+            "timeout named"
+        );
+        assert!(prompt.contains("checkpoint-senex-cassettes.md"));
+        assert!(
+            prompt.contains("34-й минуте из 37"),
+            "freshness positioning"
+        );
+        assert!(prompt.contains("дисциплина дожила почти до конца"));
+        assert!(
+            prompt.contains("запустить серию на 24 seeds"),
+            "excerpt carried"
+        );
+        assert!(
+            prompt.contains("Ещё 1 чекпоинтов старше этой сессии"),
+            "stale threads counted without excerpts"
+        );
+        assert!(
+            prompt.contains("не приказ"),
+            "framed as data — the choice stays the creature's"
+        );
+    }
+
+    #[test]
+    fn deep_prompt_degrades_to_progress_tail_without_checkpoints() {
+        let mut request = deep_request();
+        let mut debris = interrupted_debris();
+        debris.checkpoints.clear();
+        debris.stale_checkpoint_count = 0;
+        debris.progress_tail = Some("10:58 расширяю серию до 24 seeds".to_string());
+        request.continuation = Some(debris);
+        let prompt = render_deep_prompt(&request);
+        assert!(prompt.contains("дисциплина умерла раньше неё"));
+        assert!(prompt.contains("10:58 расширяю серию до 24 seeds"));
+        assert!(
+            !prompt.contains("записан на"),
+            "no checkpoint lines without checkpoint files"
+        );
+    }
+
+    #[test]
+    fn deep_prompt_stale_freshness_warns_of_lagging_checkpoints() {
+        let mut request = deep_request();
+        let mut debris = interrupted_debris();
+        debris.checkpoints[0].minutes_into_session = 4;
+        request.continuation = Some(debris);
+        let prompt = render_deep_prompt(&request);
+        assert!(
+            prompt.contains("отстаёт от смерти на 33 мин"),
+            "a 37-minute session checkpointed at minute 4 lags 33 minutes"
+        );
+        assert!(prompt.contains("доверяй с осторожностью"));
     }
 
     #[test]

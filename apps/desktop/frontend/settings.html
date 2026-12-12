@@ -377,6 +377,15 @@
         <input id="freeWill" type="checkbox">
       </div>
       <div class="row">
+        <label for="freewillPrompt">Своя строка воли
+          <span class="hint">необязательный текст, который дом добавит к свободной воле существа в каждом пробуждении — ваше слово о том, как ему жить своё свободное время; до 4000 символов, пустое — без добавления</span>
+        </label>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end;">
+          <textarea id="freewillPrompt" class="text-input" rows="3" style="width: 260px; resize: vertical;" placeholder="например: больше музыки и натурных заметок"></textarea>
+          <button id="freewillPromptApply" type="button" class="action">применить</button>
+        </div>
+      </div>
+      <div class="row">
         <label for="execEnabled">Руки питомца (exec)
           <span class="hint">разрешить выполнение команд в мастерской сильным разумам из LM Studio; встроенные малые модели не получают exec никогда — команда наследует права пользователя, включайте только если доверяете выбранной модели</span>
         </label>
@@ -514,6 +523,12 @@
             <span class="hint">–</span>
             <input id="deepGapMax" type="number" class="text-input" style="width: 70px;" min="1" max="336">
           </div>
+        </div>
+        <div class="row">
+          <label for="deepContinuationGap">Разрыв продолжения, часов
+            <span class="hint">1–24; если сессия оборвалась по стеновым часам или без итога, но чекпоинты живы — следующая заявка может пройти раньше обычного разрыва</span>
+          </label>
+          <input id="deepContinuationGap" type="number" class="text-input" style="width: 80px;" min="1" max="24">
         </div>
         <div class="row" style="border-bottom: none;">
           <label>Расход за последние 7 дней

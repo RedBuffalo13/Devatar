@@ -40,7 +40,7 @@
 
 | Area | Owns additionally |
 |---|---|
-| `src/main.rs` deep scheduler | local/embedded deep launch routing, cooperative cancellation finalization, owner-vs-timeout outcome distinction |
+| `src/main.rs` deep scheduler | local/embedded deep launch routing, cooperative cancellation finalization, owner-vs-timeout outcome distinction, interrupted-debris injection and the live-checkpoint short cooldown |
 | `src/main.rs` deep viewing | capped live `progress.md` tail command and progress child window |
 | `frontend/deep-progress.*` | two-second polling owner-facing deep progress viewer |
 | `frontend/index/main/styles` | active-deep «смотреть» control in the existing deep row |

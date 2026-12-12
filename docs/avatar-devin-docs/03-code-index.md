@@ -17,6 +17,8 @@
 | `pid_alive` | `wake.rs` | Windows tasklist / unix proc check |
 | `render_wake_prompt` | `wake.rs` | substitutes mailbox/pet/dirs/freewill/framing/deep-fate placeholders into the language-selected prompt template (`Lang::parse(request.language)`; empty/unrecognized = Russian byte-identical default) |
 | `deep_cooldown_line` | `wake.rs` | cooldown truth in rounded-up minutes plus explicit no-resubmit instruction; prevents the misleading `~0ч` knock-again loop |
+| `render_continuation_block` | `wake.rs` | interrupted-depth house-truth block (summary, duration, per-thread checkpoint freshness, dead-discipline fallback) in the incarnation language; framed as facts, never an order |
+| deep show bullet | `wake.rs` | conditional `{SHOW_DOCS}` slot in both deep templates — the show contract joins the depth file-contract list only while `DeepWakeRequest.show_enabled` licenses the door; caps one show per session |
 
 ## Types / Classes
 
@@ -26,7 +28,7 @@
 | `ModelInfo` (id/label/family/cost_summary/cost_label/is_free/is_beta) | `models.rs` | id/label/family/cost/beta flag for picker |
 | `WakeLaunch` | `wake.rs` | pid plus prompt/output paths |
 | `WakeRequest` | `wake.rs` | mailbox/workdir/model + artifacts+sandbox dirs, freewill, wake facts + `language` (`"ru"`/`"en"`, empty = Russian) |
-| `DeepWakeRequest` | `wake.rs` | deep-form launch facts + `language` with the same empty-is-Russian law |
+| `DeepWakeRequest` | `wake.rs` | deep-form launch facts + `language` with the same empty-is-Russian law + `continuation` debris slot rendered into `{DEEP_CONTINUATION}` (empty when none) + `show_enabled` license for the deep show bullet |
 
 ## Public API / Commands
 
